@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory(prefix="lowverhead-sensors-") as directory:
     subprocess.run([
         "xcrun", "swiftc", "-O", "-module-cache-path", build / "cache",
         "-I", ROOT, "-import-objc-header", header, "-lIOReport",
-        ROOT / "SMC/smc.swift", HERE / "main.swift", "-o", binary,
+        ROOT / "SMC/smc.swift", HERE / "Energy.swift", HERE / "main.swift", "-o", binary,
     ], check=True)
     chip = subprocess.check_output(["sysctl", "-n", "machdep.cpu.brand_string"], text=True).strip()
     print(chip, flush=True)
