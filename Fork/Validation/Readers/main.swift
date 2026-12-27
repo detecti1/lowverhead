@@ -92,6 +92,7 @@ measure("gpu.info", StatsGPU.InfoReader(.GPU))
 measure("sensors", StatsSensors.SensorsReader())
 measure("net.interface", StatsNet.UsageReader(.network))
 #if !LOWVERHEAD_RANKINGS
+measure("battery.process", StatsBattery.ProcessReader(.battery))
 measure("cpu.process", StatsCPU.ProcessReader(.CPU))
 measure("disk.process", StatsDisk.ProcessReader(.disk))
 measure("ram.process", StatsRAM.ProcessReader(.RAM))
@@ -101,4 +102,3 @@ measure("ram.combined", StatsRAM.ProcessReader(.RAM))
 print("Use rankings for the asynchronous process readers and --collector-verify for live data")
 #endif
 measure("net.process", StatsNet.ProcessReader(.network))
-measure("battery.process", StatsBattery.ProcessReader(.battery))

@@ -72,7 +72,7 @@ func checkIntervals() {
                 "CPU_updateInterval": 3, "CPU_updateTopInterval": 5,
                 "RAM_updateInterval": 2, "RAM_updateTopInterval": 3,
                 "GPU_updateInterval": 5, "GPU_updateTopInterval": 2,
-                "Sensors_updateInterval": 3, "Disk_updateInterval": 15,
+                "Battery_updateInterval": 2, "Sensors_updateInterval": 3, "Disk_updateInterval": 15,
                 "Disk_updateSMARTInterval": 60, "Network_updateICMPInterval": 30
             ])
         }
@@ -98,11 +98,12 @@ func checkIntervals() {
         reader(.network, StatsNet.UsageReader(.network), 1)
         reader(.network, StatsNet.ConnectivityReader(.network), imported ? 30 : 1)
         reader(.clock, StatsClock.ClockReader(.clock), 1)
-        reader(.battery, StatsBattery.UsageReader(.battery), 5)
+        reader(.battery, StatsBattery.UsageReader(.battery), imported ? 2 : 5)
+        reader(.battery, StatsBattery.ProcessReader(.battery), imported ? 2 : 1)
     }
     if !errors.isEmpty {
         fputs(errors.joined(separator: "\n") + "\n", stderr)
         exit(1)
     }
-    print("Passed fresh and imported intervals for 6 settings panels and 16 readers")
+    print("Passed fresh and imported intervals for 6 settings panels and 17 readers")
 }

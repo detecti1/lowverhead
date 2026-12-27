@@ -414,6 +414,7 @@ internal class Popup: PopupWrapper {
     }
     
     private func renderProcesses(_ list: [TopProcess]) {
+        self.processes?.showRankingStatus(.battery)
         if list.count != self.processes?.count { self.processes?.clear() }
         
         for i in 0..<list.count {

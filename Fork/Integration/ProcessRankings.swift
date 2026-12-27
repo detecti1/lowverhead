@@ -42,7 +42,11 @@ public enum RankingService {
                 return Entry(pid: Int(row.pid), name: name(row.pid), usage: 0, read: rate(row.read), write: rate(row.write))
             }
         }
-        let rows = try module == .CPU ? client.cpu(token: token, limit: limit) : client.ram(combined: combined, limit: limit)
+        let rows = switch module {
+        case .CPU: try client.cpu(token: token, limit: limit)
+        case .battery: try client.power(token: token, limit: limit)
+        default: try client.ram(combined: combined, limit: limit)
+        }
         return rows.map {
             Entry(pid: Int($0.pid), name: name($0.pid),
                   usage: module == .CPU ? ($0.usage * 10).rounded() / 10 : $0.usage, read: 0, write: 0)
@@ -53,7 +57,7 @@ public enum RankingService {
     public static func verify() throws {
         try ping()
         let token = UUID()
-        for module in [ModuleType.CPU, .disk] {
+        for module in [ModuleType.CPU, .disk, .battery] {
             do { _ = try sample(module, token: token, limit: 8, combined: false) }
             catch CollectorClientError.warmingUp { continue }
             throw CollectorClientError.invalidReply
@@ -64,7 +68,7 @@ public enum RankingService {
             print("RAM combined=\(combined) rows=\(rows.count)")
         }
         Thread.sleep(forTimeInterval: 1)
-        for module in [ModuleType.CPU, .disk] {
+        for module in [ModuleType.CPU, .disk, .battery] {
             let rows = try sample(module, token: token, limit: 8, combined: false)
             print("\(module.stringValue) rows=\(rows.count)")
         }
@@ -90,9 +94,11 @@ open class NativeProcessReader<Row: Codable>: Reader<[Row]> {
         kind = module
         self.convert = convert
         // Never replay cached PIDs from a previous launch.
-        super.init(module, popup: true, preview: true)
+        super.init(module, popup: true, preview: module != .battery)
         value = nil
         callbackHandler = callback
+        // Battery inherits Battery_updateInterval from Reader.initStoreValues.
+        if module == .battery { return }
         let interval = module == .disk ? ReaderIntervalDefaults.live :
             Store.shared.int(key: "\(module.stringValue)_updateTopInterval", defaultValue: ReaderIntervalDefaults.live)
         setInterval(max(1, interval))

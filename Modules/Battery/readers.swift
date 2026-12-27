@@ -268,6 +268,7 @@ internal class UsageReader: Reader<Battery_Usage> {
     }
 }
 
+#if STATS_UPSTREAM
 public class ProcessReader: Reader<[TopProcess]> {
     private var numberOfProcesses: Int {
         get {
@@ -305,3 +306,6 @@ public class ProcessReader: Reader<[TopProcess]> {
         self.callback(processes.suffix(self.numberOfProcesses).sorted(by: { $0.usage > $1.usage }))
     }
 }
+#else
+public class ProcessReader: TopProcessReader {}
+#endif
