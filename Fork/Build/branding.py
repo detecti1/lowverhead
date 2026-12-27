@@ -38,4 +38,13 @@ if __name__ == "__main__":
             target.mkdir(parents=True)
             shutil.copy(path, target)
         apply_labels(resources)
-        subprocess.run([sys.executable, root / "Kit/scripts/i18n.py"], cwd=temp, check=True)
+        command = [sys.executable, root / "Kit/scripts/i18n.py"]
+        if sys.argv[1:] == ["scan"]:
+            # The upstream scanner searches for Swift files relative to the tables.
+            for folder in ("Stats", "Kit", "Modules", "Widgets", "SMC", "LaunchAtLogin"):
+                for path in (root / folder).rglob("*.swift"):
+                    target = Path(temp) / path.relative_to(root)
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.symlink_to(path)
+            command.append("scan")
+        sys.exit(subprocess.call(command, cwd=temp))

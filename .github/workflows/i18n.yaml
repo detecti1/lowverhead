@@ -32,5 +32,5 @@ jobs:
           persist-credentials: false
       - run: python3 Kit/scripts/i18n.py
       - run: python3 Fork/Build/branding.py
-      - run: python3 Kit/scripts/i18n.py scan
+      - run: python3 Fork/Build/branding.py scan
         continue-on-error: true
