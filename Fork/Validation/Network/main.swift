@@ -29,7 +29,7 @@ func waitFor(_ description: String, _ condition: () -> Bool) {
     check(condition(), "Timed out waiting for " + description)
 }
 
-let legacy = Store.portablePreferences([
+let legacy: [String: Any] = [
     "Network_connectivityEnabled": true, "Network_ICMPHost": "127.0.0.1",
     "Clock_ntpEnabled": true, "Clock_ntpServer": "localhost", "Clock_ntpSync": true,
     "Network_publicIP": true, "Network_notifications_publicIP_state": true,
@@ -37,11 +37,17 @@ let legacy = Store.portablePreferences([
     "Remote_machine_123": true, "Remote_state": true,
     "Sensors_fanControl": true, "fan_0_mode": 1, "update-interval": "silent",
     "setupProcess": true, "CPU_updateInterval": 3
-])
-check(Set(legacy.keys) == ["CPU_updateInterval", "Clock_ntpServer", "Network_ICMPHost"],
+]
+check(Set(Store.portablePreferences(legacy).keys) == ["CPU_updateInterval", "Clock_ntpServer", "Network_ICMPHost"],
       "Imported preferences could alter local permissions")
 let store = Store.shared
 check(!ConnectivityReader.enabled && !ClockReader.ntpEnabled)
+store.copyStatsPreferences(legacy)
+check(!ConnectivityReader.enabled && !ClockReader.ntpEnabled, "Import enabled a network probe")
+check(store.int(key: "CPU_updateInterval", defaultValue: 0) == 3, "Import lost saved interval")
+for key in ["Network_publicIP", "access_token", "remote_control", "update-interval"] {
+    check(!store.exist(key: key), "Imported a restricted preference: " + key)
+}
 // Never consult real credentials or an external server in this fixture.
 let oldID = UUID()
 store.set(key: "remote_id", value: oldID.uuidString)
