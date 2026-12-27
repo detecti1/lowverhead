@@ -33,9 +33,9 @@ final class MenuPieView: PieChartView {
         // Draw cumulative arcs back to front to avoid seams between adjacent sectors.
         var end: CGFloat = 90
         var arcs: [(CGFloat, NSColor)] = []
-        for (index, segment) in latest.enumerated() where segment.value.isFinite && segment.value > 0 {
+        for segment in latest where segment.value.isFinite && segment.value > 0 {
             end = max(-270, end - CGFloat(segment.value) * 360)
-            arcs.append((end, color(index, segment.color)))
+            arcs.append((end, segment.color ?? .labelColor))
             if end == -270 { break }
         }
         for (angle, tint) in arcs.reversed() {
@@ -44,16 +44,6 @@ final class MenuPieView: PieChartView {
             arc.lineWidth = thickness
             tint.setStroke()
             arc.stroke()
-        }
-    }
-
-    // RAM supplies app, wired and compressed in that order. Preserve custom and monochrome colors.
-    private func color(_ index: Int, _ supplied: NSColor?) -> NSColor {
-        switch index {
-        case 0 where supplied == NSColor.systemBlue: return MenuDrawing.blue
-        case 1 where supplied == NSColor.systemOrange: return MenuDrawing.pink
-        case 2 where supplied == NSColor.systemPink: return MenuDrawing.yellow
-        default: return supplied ?? .labelColor
         }
     }
 }

@@ -116,6 +116,10 @@ public class SpeedWidget: WidgetWrapper {
             height: Constants.Widget.height - (2*Constants.Widget.margin.y)
         ))
         self.canDrawConcurrently = true
+        if self.title == "Network" {
+            self.inputColorState = MetricPalette.download
+            self.outputColorState = MetricPalette.upload
+        }
         
         if !preview {
             self.valueState = Store.shared.bool(key: "\(self.title)_\(self.type.rawValue)_value", defaultValue: self.valueState)
@@ -603,12 +607,12 @@ public class SpeedWidget: WidgetWrapper {
             )),
             PreferencesRow(localizedString("Color of download"), component: self.colorSelectView(
                 action: #selector(self.toggleInputColor),
-                items: SColor.allColors,
+                items: self.title == "Network" ? [MetricPalette.download] + SColor.allColors : SColor.allColors,
                 selected: self.inputColorState.key
             )),
             PreferencesRow(localizedString("Color of upload"), component: self.colorSelectView(
                 action: #selector(self.toggleOutputColor),
-                items: SColor.allColors,
+                items: self.title == "Network" ? [MetricPalette.upload] + SColor.allColors : SColor.allColors,
                 selected: self.outputColorState.key
             ))
         ]))

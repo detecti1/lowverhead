@@ -89,7 +89,7 @@ internal class Popup: PopupWrapper {
         (22*CGFloat(self.numberOfProcesses)) + (self.numberOfProcesses == 0 ? 0 : Constants.Popup.separatorHeight + 22)
     }
     
-    private var downloadColorState: SColor = .secondBlue
+    private var downloadColorState: SColor = MetricPalette.download
     private var downloadColor: NSColor {
         var value = NSColor.systemBlue
         if let color = self.downloadColorState.additional as? NSColor {
@@ -97,7 +97,7 @@ internal class Popup: PopupWrapper {
         }
         return value
     }
-    private var uploadColorState: SColor = .secondRed
+    private var uploadColorState: SColor = MetricPalette.upload
     private var uploadColor: NSColor {
         var value = NSColor.systemRed
         if let color = self.uploadColorState.additional as? NSColor {
@@ -656,12 +656,12 @@ internal class Popup: PopupWrapper {
         view.addArrangedSubview(PreferencesSection([
             PreferencesRow(localizedString("Color of download"), component: self.colorSelectView(
                 action: #selector(self.toggleDownloadColor),
-                items: SColor.allColors,
+                items: [MetricPalette.download] + SColor.allColors,
                 selected: self.downloadColorState.key
             )),
             PreferencesRow(localizedString("Color of upload"), component: self.colorSelectView(
                 action: #selector(self.toggleUploadColor),
-                items: SColor.allColors,
+                items: [MetricPalette.upload] + SColor.allColors,
                 selected: self.uploadColorState.key
             ))
         ]))

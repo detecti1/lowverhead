@@ -23,13 +23,13 @@ public class Portal: PortalWrapper {
     private var initialized: Bool = false
     
     private var appColor: NSColor {
-        SColor.fromString(Store.shared.string(key: "\(self.name)_appColor", defaultValue: SColor.secondBlue.key)).additional as! NSColor
+        SColor.fromString(Store.shared.string(key: "\(self.name)_appColor", defaultValue: MetricPalette.appMemory.key)).additional as! NSColor
     }
     private var wiredColor: NSColor {
-        SColor.fromString(Store.shared.string(key: "\(self.name)_wiredColor", defaultValue: SColor.secondOrange.key)).additional as! NSColor
+        SColor.fromString(Store.shared.string(key: "\(self.name)_wiredColor", defaultValue: MetricPalette.wired.key)).additional as! NSColor
     }
     private var compressedColor: NSColor {
-        SColor.fromString(Store.shared.string(key: "\(self.name)_compressedColor", defaultValue: SColor.pink.key)).additional as! NSColor
+        SColor.fromString(Store.shared.string(key: "\(self.name)_compressedColor", defaultValue: MetricPalette.compressed.key)).additional as! NSColor
     }
     private var freeColor: NSColor {
         SColor.fromString(Store.shared.string(key: "\(self.name)_freeColor", defaultValue: SColor.lightGray.key)).additional as! NSColor

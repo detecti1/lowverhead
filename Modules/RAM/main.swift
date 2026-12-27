@@ -77,7 +77,7 @@ public class RAM: Module {
         return Store.shared.bool(key: "\(self.config.name)_splitValue", defaultValue: false)
     }
     private var appColor: NSColor {
-        let color = SColor.secondBlue
+        let color = MetricPalette.appMemory
         let key = Store.shared.string(key: "\(self.config.name)_appColor", defaultValue: color.key)
         if let c = SColor.fromString(key).additional as? NSColor {
             return c
@@ -85,7 +85,7 @@ public class RAM: Module {
         return color.additional as! NSColor
     }
     private var wiredColor: NSColor {
-        let color = SColor.secondOrange
+        let color = MetricPalette.wired
         let key = Store.shared.string(key: "\(self.config.name)_wiredColor", defaultValue: color.key)
         if let c = SColor.fromString(key).additional as? NSColor {
             return c
@@ -93,7 +93,7 @@ public class RAM: Module {
         return color.additional as! NSColor
     }
     private var compressedColor: NSColor {
-        let color = SColor.pink
+        let color = MetricPalette.compressed
         let key = Store.shared.string(key: "\(self.config.name)_compressedColor", defaultValue: color.key)
         if let c = SColor.fromString(key).additional as? NSColor {
             return c

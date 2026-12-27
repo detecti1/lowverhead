@@ -73,6 +73,10 @@ public class NetworkChart: WidgetWrapper {
         ))
         
         self.canDrawConcurrently = true
+        if self.title == "Network" {
+            self.downloadColor = MetricPalette.download
+            self.uploadColor = MetricPalette.upload
+        }
         
         if !preview {
             self.boxState = Store.shared.bool(key: "\(self.title)_\(self.type.rawValue)_box", defaultValue: self.boxState)
@@ -319,12 +323,12 @@ public class NetworkChart: WidgetWrapper {
             )),
             PreferencesRow(localizedString("Color of download"), component: self.colorSelectView(
                 action: #selector(self.toggleDownloadColor),
-                items: self.colors,
+                items: self.title == "Network" ? [MetricPalette.download] + self.colors : self.colors,
                 selected: self.downloadColor.key
             )),
             PreferencesRow(localizedString("Color of upload"), component: self.colorSelectView(
                 action: #selector(self.toggleUploadColor),
-                items: self.colors,
+                items: self.title == "Network" ? [MetricPalette.upload] + self.colors : self.colors,
                 selected: self.uploadColor.key
             )),
             PreferencesRow(localizedString("Gradient fill"), component: self.switchView(

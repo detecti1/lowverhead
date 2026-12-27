@@ -25,22 +25,22 @@ public class Portal: PortalWrapper {
     private var sCoresField: NSTextField? = nil
     
     private var systemColor: NSColor {
-        SColor.fromString(Store.shared.string(key: "\(self.name)_systemColor", defaultValue: SColor.secondRed.key)).additional as! NSColor
+        SColor.fromString(Store.shared.string(key: "\(self.name)_systemColor", defaultValue: MetricPalette.system.key)).additional as! NSColor
     }
     private var userColor: NSColor {
-        SColor.fromString(Store.shared.string(key: "\(self.name)_userColor", defaultValue: SColor.secondBlue.key)).additional as! NSColor
+        SColor.fromString(Store.shared.string(key: "\(self.name)_userColor", defaultValue: MetricPalette.user.key)).additional as! NSColor
     }
     private var idleColor: NSColor {
         SColor.fromString(Store.shared.string(key: "\(self.name)_idleColor", defaultValue: SColor.lightGray.key)).additional as! NSColor
     }
     private var eCoresColor: NSColor {
-        SColor.fromString(Store.shared.string(key: "\(self.name)_eCoresColor", defaultValue: SColor.teal.key)).additional as! NSColor
+        SColor.fromString(Store.shared.string(key: "\(self.name)_eCoresColor", defaultValue: MetricPalette.efficiency.key)).additional as! NSColor
     }
     private var pCoresColor: NSColor {
-        SColor.fromString(Store.shared.string(key: "\(self.name)_pCoresColor", defaultValue: SColor.indigo.key)).additional as! NSColor
+        SColor.fromString(Store.shared.string(key: "\(self.name)_pCoresColor", defaultValue: MetricPalette.performance.key)).additional as! NSColor
     }
     private var sCoresColor: NSColor {
-        SColor.fromString(Store.shared.string(key: "\(self.name)_sCoresColor", defaultValue: SColor.orange.key)).additional as! NSColor
+        SColor.fromString(Store.shared.string(key: "\(self.name)_sCoresColor", defaultValue: MetricPalette.superCore.key)).additional as! NSColor
     }
     
     public override func load() {

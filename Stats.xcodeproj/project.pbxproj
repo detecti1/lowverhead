@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		10BEADE00000000000000016 /* CollectorClient in Frameworks */ = {isa = PBXBuildFile; productRef = 10BEADE00000000000000015 /* CollectorClient */; };
+		10BEEFF00000000000000014 /* MetricPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEEFF00000000000000024 /* MetricPalette.swift */; };
 		10BEEFF00000000000000010 /* MenubarStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEEFF00000000000000020 /* MenubarStyle.swift */; };
 		10BEEFF00000000000000011 /* Bars.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEEFF00000000000000021 /* Bars.swift */; };
 		10BEEFF00000000000000012 /* MemoryPie.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEEFF00000000000000022 /* MemoryPie.swift */; };
@@ -547,6 +548,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		10BEEFF00000000000000024 /* MetricPalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MetricPalette.swift; path = Fork/Menubar/MetricPalette.swift; sourceTree = SOURCE_ROOT; };
 		10BEEFF00000000000000020 /* MenubarStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MenubarStyle.swift; path = Fork/Menubar/MenubarStyle.swift; sourceTree = SOURCE_ROOT; };
 		10BEEFF00000000000000021 /* Bars.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Bars.swift; path = Fork/Menubar/Bars.swift; sourceTree = SOURCE_ROOT; };
 		10BEEFF00000000000000022 /* MemoryPie.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MemoryPie.swift; path = Fork/Menubar/MemoryPie.swift; sourceTree = SOURCE_ROOT; };
@@ -973,6 +975,7 @@
 			children = (
 				10BEADE00000000000000000 /* CollectorSetup.swift */,
 				10BEADE00000000000000001 /* ProcessRankings.swift */,
+				10BEEFF00000000000000024 /* MetricPalette.swift */,
 				10BEEFF00000000000000020 /* MenubarStyle.swift */,
 				10BEEFF00000000000000021 /* Bars.swift */,
 				10BEEFF00000000000000022 /* MemoryPie.swift */,
@@ -2318,6 +2321,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				10BEEFF00000000000000014 /* MetricPalette.swift in Sources */,
 				10BEEFF00000000000000010 /* MenubarStyle.swift in Sources */,
 				10BEEFF00000000000000011 /* Bars.swift in Sources */,
 				10BEEFF00000000000000012 /* MemoryPie.swift in Sources */,

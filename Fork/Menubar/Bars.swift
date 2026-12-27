@@ -7,7 +7,6 @@ extension MenuDrawing {
         let gap: CGFloat = count <= 3 ? 5 : 1
         let width = count <= 3 ? 9 : (frame.width - (count - 1) * gap) / count
         let inset: CGFloat = width >= 7 ? 2 : 1
-        let grouped = (2...3).contains(columns.count) && color == .systemAccent
         for (index, column) in columns.enumerated() {
             let x = frame.minX + CGFloat(index) * (width + gap)
             let rect = NSRect(x: x, y: frame.minY, width: width, height: frame.height)
@@ -23,8 +22,6 @@ extension MenuDrawing {
                 let fill: NSColor
                 if let explicit = part.color {
                     fill = explicit
-                } else if grouped {
-                    fill = index == 0 ? pink : index == 1 ? blue : yellow
                 } else if color == .utilization {
                     fill = part.value.usageColor(zones: (0.6, 0.8))
                 } else if color == .monochrome {

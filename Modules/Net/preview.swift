@@ -60,7 +60,7 @@ internal class Preview: PreviewWrapper {
         Store.shared.int(key: "\(self.module.stringValue)_processes", defaultValue: 8)
     }
     
-    private var downloadColorState: SColor = .secondBlue
+    private var downloadColorState: SColor = MetricPalette.download
     private var downloadColor: NSColor {
         var value = NSColor.systemBlue
         if let color = self.downloadColorState.additional as? NSColor {
@@ -68,7 +68,7 @@ internal class Preview: PreviewWrapper {
         }
         return value
     }
-    private var uploadColorState: SColor = .secondRed
+    private var uploadColorState: SColor = MetricPalette.upload
     private var uploadColor: NSColor {
         var value = NSColor.systemRed
         if let color = self.uploadColorState.additional as? NSColor {

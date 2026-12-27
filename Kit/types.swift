@@ -288,6 +288,7 @@ extension SColor: CaseIterable {
     }
     
     public static func fromString(_ key: String, defaultValue: SColor = .systemAccent) -> SColor {
+        if let color = MetricPalette.byKey[key] { return color }
         if let color = SColor.allCases.first(where: { $0.key == key }) {
             return color
         }

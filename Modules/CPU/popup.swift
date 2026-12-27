@@ -81,19 +81,19 @@ internal class Popup: PopupWrapper {
     private var lineChartScale: Scale = .none
     private var lineChartFixedScale: Double = 1
     
-    private var systemColorState: SColor = .secondRed
+    private var systemColorState: SColor = MetricPalette.system
     private var systemColor: NSColor { self.systemColorState.additional as? NSColor ?? NSColor.systemRed }
-    private var userColorState: SColor = .secondBlue
+    private var userColorState: SColor = MetricPalette.user
     private var userColor: NSColor { self.userColorState.additional as? NSColor ?? NSColor.systemBlue }
     private var idleColorState: SColor = .lightGray
     private var idleColor: NSColor { self.idleColorState.additional as? NSColor ?? NSColor.lightGray }
-    private var chartColorState: SColor = .systemAccent
+    private var chartColorState: SColor = MetricPalette.history
     private var chartColor: NSColor { self.chartColorState.additional as? NSColor ?? NSColor.systemBlue }
-    private var eCoresColorState: SColor = .teal
+    private var eCoresColorState: SColor = MetricPalette.efficiency
     private var eCoresColor: NSColor { self.eCoresColorState.additional as? NSColor ?? NSColor.systemTeal }
-    private var pCoresColorState: SColor = .indigo
+    private var pCoresColorState: SColor = MetricPalette.performance
     private var pCoresColor: NSColor { self.pCoresColorState.additional as? NSColor ?? NSColor.systemBlue }
-    private var sCoresColorState: SColor = .orange
+    private var sCoresColorState: SColor = MetricPalette.superCore
     private var sCoresColor: NSColor { self.sCoresColorState.additional as? NSColor ?? NSColor.systemOrange }
     
     private var processesView: NSView? = nil
@@ -570,12 +570,12 @@ internal class Popup: PopupWrapper {
         view.addArrangedSubview(PreferencesSection([
             PreferencesRow(localizedString("System color"), component: self.colorSelectView(
                 action: #selector(self.toggleSystemColor),
-                items: SColor.allColors,
+                items: [MetricPalette.system] + SColor.allColors,
                 selected: self.systemColorState.key
             )),
             PreferencesRow(localizedString("User color"), component: self.colorSelectView(
                 action: #selector(self.toggleUserColor),
-                items: SColor.allColors,
+                items: [MetricPalette.user] + SColor.allColors,
                 selected: self.userColorState.key
             )),
             PreferencesRow(localizedString("Idle color"), component: self.colorSelectView(
@@ -588,17 +588,17 @@ internal class Popup: PopupWrapper {
         view.addArrangedSubview(PreferencesSection([
             PreferencesRow(localizedString("Efficiency cores color"), component: self.colorSelectView(
                 action: #selector(self.toggleECoresColor),
-                items: SColor.allColors,
+                items: [MetricPalette.efficiency] + SColor.allColors,
                 selected: self.eCoresColorState.key
             )),
             PreferencesRow(localizedString("Performance cores color"), component: self.colorSelectView(
                 action: #selector(self.togglePCoresColor),
-                items: SColor.allColors,
+                items: [MetricPalette.performance] + SColor.allColors,
                 selected: self.pCoresColorState.key
             )),
             PreferencesRow(localizedString("Super cores color"), component: self.colorSelectView(
                 action: #selector(self.toggleSCoresColor),
-                items: SColor.allColors,
+                items: [MetricPalette.superCore] + SColor.allColors,
                 selected: self.sCoresColorState.key
             ))
         ]))
@@ -611,7 +611,7 @@ internal class Popup: PopupWrapper {
         self.chartPrefSection = PreferencesSection([
             PreferencesRow(localizedString("Chart color"), component: self.colorSelectView(
                 action: #selector(self.toggleChartColor),
-                items: SColor.allColors,
+                items: [MetricPalette.history] + SColor.allColors,
                 selected: self.chartColorState.key
             )),
             PreferencesRow(localizedString("Chart history"), component: self.selectView(

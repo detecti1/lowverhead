@@ -17,6 +17,9 @@ public class BarChart: WidgetWrapper {
     private var boxState: Bool = true
     private var frameState: Bool = false
     public var colorState: SColor = .systemAccent
+    public var usesClusterColors: Bool {
+        colorState == .cluster || (styleOption?.enabled == true && colorState == .systemAccent)
+    }
     private var colors: [SColor] = SColor.allCases
     
     private var _value: [[ColorValue]] = [[]]
@@ -81,7 +84,10 @@ public class BarChart: WidgetWrapper {
         
         if preview {
             if self.styleOption?.enabled == true {
-                self._value = [[ColorValue(0.68)], [ColorValue(0.32)]]
+                self._value = [
+                    [ColorValue(0.68, color: MetricPalette.performance.additional as? NSColor)],
+                    [ColorValue(0.32, color: MetricPalette.superCore.additional as? NSColor)]
+                ]
             } else if self._value.isEmpty {
                 self._value = [[ColorValue(0.72)], [ColorValue(0.38)]]
             }

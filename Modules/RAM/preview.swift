@@ -28,15 +28,15 @@ internal class Preview: PreviewWrapper {
     private var swapLineChart: LineChartView? = nil
     private var historyControl: PreviewHistoryControl? = nil
     
-    private var appColorState: SColor = .secondBlue
+    private var appColorState: SColor = MetricPalette.appMemory
     private var appColor: NSColor { self.appColorState.additional as? NSColor ?? NSColor.systemRed }
-    private var wiredColorState: SColor = .secondOrange
+    private var wiredColorState: SColor = MetricPalette.wired
     private var wiredColor: NSColor { self.wiredColorState.additional as? NSColor ?? NSColor.systemBlue }
-    private var compressedColorState: SColor = .pink
+    private var compressedColorState: SColor = MetricPalette.compressed
     private var compressedColor: NSColor { self.compressedColorState.additional as? NSColor ?? NSColor.lightGray }
     private var freeColorState: SColor = .lightGray
     private var freeColor: NSColor { self.freeColorState.additional as? NSColor ?? NSColor.systemBlue }
-    private var chartColorState: SColor = .systemAccent
+    private var chartColorState: SColor = MetricPalette.history
     private var chartColor: NSColor { self.chartColorState.additional as? NSColor ?? NSColor.systemBlue }
     
     private var usedField: NSTextField? = nil

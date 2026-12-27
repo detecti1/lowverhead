@@ -82,7 +82,7 @@ public class CPU: Module {
         Store.shared.bool(key: "\(self.config.name)_clustersGroup", defaultValue: false)
     }
     private var systemColor: NSColor {
-        let color = SColor.secondRed
+        let color = MetricPalette.system
         let key = Store.shared.string(key: "\(self.config.name)_systemColor", defaultValue: color.key)
         if let c = SColor.fromString(key).additional as? NSColor {
             return c
@@ -90,7 +90,7 @@ public class CPU: Module {
         return color.additional as! NSColor
     }
     private var userColor: NSColor {
-        let color = SColor.secondBlue
+        let color = MetricPalette.user
         let key = Store.shared.string(key: "\(self.config.name)_userColor", defaultValue: color.key)
         if let c = SColor.fromString(key).additional as? NSColor {
             return c
@@ -99,7 +99,7 @@ public class CPU: Module {
     }
     
     private var eCoresColor: NSColor {
-        let color = SColor.teal
+        let color = MetricPalette.efficiency
         let key = Store.shared.string(key: "\(self.config.name)_eCoresColor", defaultValue: color.key)
         if let c = SColor.fromString(key).additional as? NSColor {
             return c
@@ -107,7 +107,7 @@ public class CPU: Module {
         return color.additional as! NSColor
     }
     private var pCoresColor: NSColor {
-        let color = SColor.indigo
+        let color = MetricPalette.performance
         let key = Store.shared.string(key: "\(self.config.name)_pCoresColor", defaultValue: color.key)
         if let c = SColor.fromString(key).additional as? NSColor {
             return c
@@ -115,7 +115,7 @@ public class CPU: Module {
         return color.additional as! NSColor
     }
     private var sCoresColor: NSColor {
-        let color = SColor.orange
+        let color = MetricPalette.superCore
         let key = Store.shared.string(key: "\(self.config.name)_sCoresColor", defaultValue: color.key)
         if let c = SColor.fromString(key).additional as? NSColor {
             return c
@@ -216,7 +216,7 @@ public class CPU: Module {
                 let cores = SystemKit.shared.device.info.cpu?.cores ?? []
                 
                 if self.usagePerCoreState {
-                    if widget.colorState == .cluster {
+                    if widget.colorState == .cluster || (widget.usesClusterColors && !cores.isEmpty) {
                         val = []
                         for (i, v) in value.usagePerCore.enumerated() {
                             let core = cores.first(where: {$0.id == i })
@@ -249,7 +249,7 @@ public class CPU: Module {
                     }
                     
                     if !clusters.isEmpty {
-                        val = widget.colorState == .cluster ? clusters : clustersPlain
+                        val = widget.usesClusterColors ? clusters : clustersPlain
                     }
                 }
                 widget.setValue(val)

@@ -24,17 +24,17 @@ internal class Preview: PreviewWrapper {
     private var initializedFrequency: Bool = false
     private var initializedProcesses: Bool = false
     
-    private var systemColorState: SColor = .secondRed
+    private var systemColorState: SColor = MetricPalette.system
     private var systemColor: NSColor { self.systemColorState.additional as? NSColor ?? NSColor.systemRed }
-    private var userColorState: SColor = .secondBlue
+    private var userColorState: SColor = MetricPalette.user
     private var userColor: NSColor { self.userColorState.additional as? NSColor ?? NSColor.systemBlue }
     private var idleColorState: SColor = .lightGray
     private var idleColor: NSColor { self.idleColorState.additional as? NSColor ?? NSColor.lightGray }
-    private var chartColorState: SColor = .systemAccent
+    private var chartColorState: SColor = MetricPalette.history
     private var chartColor: NSColor { self.chartColorState.additional as? NSColor ?? NSColor.systemBlue }
     
     private var eCoresColor: NSColor {
-        let color = SColor.teal
+        let color = MetricPalette.efficiency
         let key = Store.shared.string(key: "\(self.module.stringValue)_eCoresColor", defaultValue: color.key)
         if let c = SColor.fromString(key).additional as? NSColor {
             return c
@@ -42,7 +42,7 @@ internal class Preview: PreviewWrapper {
         return color.additional as! NSColor
     }
     private var pCoresColor: NSColor {
-        let color = SColor.indigo
+        let color = MetricPalette.performance
         let key = Store.shared.string(key: "\(self.module.stringValue)_pCoresColor", defaultValue: color.key)
         if let c = SColor.fromString(key).additional as? NSColor {
             return c
@@ -50,7 +50,7 @@ internal class Preview: PreviewWrapper {
         return color.additional as! NSColor
     }
     private var sCoresColor: NSColor {
-        let color = SColor.orange
+        let color = MetricPalette.superCore
         let key = Store.shared.string(key: "\(self.module.stringValue)_sCoresColor", defaultValue: color.key)
         if let c = SColor.fromString(key).additional as? NSColor {
             return c
@@ -87,6 +87,10 @@ internal class Preview: PreviewWrapper {
     }
     
     public override func loadContent() {
+        self.systemColorState = SColor.fromString(Store.shared.string(key: "CPU_systemColor", defaultValue: MetricPalette.system.key))
+        self.userColorState = SColor.fromString(Store.shared.string(key: "CPU_userColor", defaultValue: MetricPalette.user.key))
+        self.idleColorState = SColor.fromString(Store.shared.string(key: "CPU_idleColor", defaultValue: SColor.lightGray.key))
+        self.chartColorState = SColor.fromString(Store.shared.string(key: "CPU_chartColor", defaultValue: MetricPalette.history.key))
         self.addArrangedSubview(PreferencesSection([self.totalView()]))
         
         self.historyControl = PreviewHistoryControl(self.module, reader: LoadReader.self) { [weak self] history in
@@ -481,7 +485,7 @@ class CoreView: NSStackView {
     private var bar: BarChartView = BarChartView(size: 8, horizontal: true)
     
     private var eCoresColor: NSColor {
-        let color = SColor.teal
+        let color = MetricPalette.efficiency
         let key = Store.shared.string(key: "CPU_eCoresColor", defaultValue: color.key)
         if let c = SColor.fromString(key).additional as? NSColor {
             return c
@@ -489,7 +493,7 @@ class CoreView: NSStackView {
         return color.additional as! NSColor
     }
     private var pCoresColor: NSColor {
-        let color = SColor.indigo
+        let color = MetricPalette.performance
         let key = Store.shared.string(key: "CPU_pCoresColor", defaultValue: color.key)
         if let c = SColor.fromString(key).additional as? NSColor {
             return c
@@ -497,7 +501,7 @@ class CoreView: NSStackView {
         return color.additional as! NSColor
     }
     private var sCoresColor: NSColor {
-        let color = SColor.orange
+        let color = MetricPalette.superCore
         let key = Store.shared.string(key: "CPU_sCoresColor", defaultValue: color.key)
         if let c = SColor.fromString(key).additional as? NSColor {
             return c
