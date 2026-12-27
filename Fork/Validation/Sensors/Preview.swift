@@ -34,4 +34,15 @@ check(reading.format(reading.value) == "—" && peak != "—" && reading.format(
 sample(0)
 check(reading.minimum == 0 && reading.maximum == 12)
 check(reading.history.snapshot().compactMap { $0?.value } == [0.12, 0])
+let source = LineChartData(capacity: 8)
+for time in [0.0, 3, 6, 15] {
+    source.append(DoubleValue(time, at: Date(timeIntervalSince1970: time)))
+}
+let restored = LineChartData(capacity: 600)
+restored.restoreSnapshot(source.snapshot())
+check(restored.snapshot().map { $0?.value } == [nil, nil, 0, 3, 6, nil, nil, 15])
+let next = DoubleValue(18, at: Date(timeIntervalSince1970: 18))
+restored.append(next)
+source.append(next)
+check(restored.snapshot().map { $0?.value } == source.snapshot().map { $0?.value })
 print("Sensor preview preserved missing, peak and zero power across live and database samples")
