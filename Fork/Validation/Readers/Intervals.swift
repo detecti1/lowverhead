@@ -66,6 +66,32 @@ func checkIntervals() {
     }
     Store.shared.set(key: "temperature_units", value: "system")
 
+    let stack = StackWidget(title: "Sensors", config: nil)
+    func stackChange(_ values: [Stack_t], _ expected: Bool) {
+        stack.needsDisplay = false
+        stack.setValues(values)
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.025))
+        if stack.needsDisplay != expected { errors.append("stack redraw expected \(expected)") }
+    }
+    let rows = [Stack_t(key: "A", value: "1"), Stack_t(key: "B", value: "2")]
+    stackChange(rows, true)
+    stackChange(rows.reversed(), false)
+    stackChange([rows[0], Stack_t(key: "B", value: "3")], true)
+    stackChange([rows[0]], true)
+    stackChange([], true)
+    stackChange([], false)
+
+    let popup = StatsSensors.Popup()
+    for i in 1...125 {
+        sensor.value = Double(i)
+        popup.usageCallback([sensor])
+    }
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+    let histories = Mirror(reflecting: popup).descendant("chartHistory") as? [String: LineChartData]
+    let points = histories?[sensor.key]?.snapshot().compactMap { $0?.value }
+    if points?.count != 120 || points?.last != sensor.localValue/100 {
+        errors.append("closed popup stopped recording history")
+    }
     for imported in [false, true] {
         if imported {
             Store.shared.copyStatsPreferences([

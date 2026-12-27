@@ -145,12 +145,8 @@ internal class Popup: PopupWrapper {
         DispatchQueue.main.async(execute: {
             values.filter({ $0 is Sensor }).forEach { (s: Sensor_p) in
                 let sample = DoubleValue(s.localValue/100, at: date)
-                let history = self.chartHistory[s.key] ?? LineChartData(capacity: 120)
-                self.chartHistory[s.key] = history
-                history.append(sample)
-                if let sensor = self.list[s.key] as? SensorView {
-                    sensor.historyUpdated(s)
-                }
+                if self.chartHistory[s.key] == nil { self.chartHistory[s.key] = LineChartData(capacity: 120) }
+                self.chartHistory[s.key]?.append(sample)
             }
             
             self.sensorsCache.value = values
@@ -168,6 +164,7 @@ internal class Popup: PopupWrapper {
                 }
             case let sensor as SensorView:
                 sensor.update(s)
+                sensor.historyUpdated(s)
             case .none, .some:
                 break
             }
@@ -296,7 +293,7 @@ internal class SensorView: NSStackView {
     
     public func historyUpdated(_ sensor: Sensor_p) {
         self.chartSuffix = sensor.unit
-        self.chartView?.update(sensor.unit)
+        if self.openned { self.chartView?.update(self.chartSuffix) }
     }
     
     private func open() {
@@ -306,6 +303,7 @@ internal class SensorView: NSStackView {
             let chart = self.chartView ?? ChartSensorView(width: self.frame.width, suffix: self.chartSuffix, history: self.history)
             self.chartView = chart
             self.addArrangedSubview(chart)
+            chart.update(self.chartSuffix)
         }
         self.openned = !self.openned
         
@@ -365,7 +363,7 @@ internal class ValueSensorView: NSStackView {
     }
     
     public func update(_ value: String) {
-        self.valueView.stringValue = value
+        if self.valueView.stringValue != value { self.valueView.stringValue = value }
     }
     
     override func mouseDown(with theEvent: NSEvent) {

@@ -12,6 +12,7 @@
 import Cocoa
 
 public class PieChart: WidgetWrapper {
+    private var displayedSegments: [ColorValue]?
     private var labelState: Bool = false
     private var monochromeState: Bool = false
     
@@ -101,6 +102,11 @@ public class PieChart: WidgetWrapper {
         }
         
         DispatchQueue.main.async(execute: {
+            // ColorValue equality only compares the number. A color-only change still redraws.
+            if let last = self.displayedSegments, last.elementsEqual(segments, by: {
+                $0.value == $1.value && $0.color == $1.color
+            }) { return }
+            self.displayedSegments = segments
             self.chart.setSegments(segments)
         })
     }
