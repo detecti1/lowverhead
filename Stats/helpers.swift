@@ -75,10 +75,6 @@ extension AppDelegate {
     internal func parseVersion() {
         let key = "version"
         let currentVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as! String
-        guard let updateInterval = AppUpdateInterval(rawValue: Store.shared.string(key: "update-interval", defaultValue: AppUpdateInterval.silent.rawValue)) else {
-            return
-        }
-        
         if !Store.shared.exist(key: key) {
             debug("Previous version not detected. Current version (\(currentVersion) set")
         } else {
@@ -87,7 +83,7 @@ extension AppDelegate {
                 return
             }
             
-            if updateInterval != .silent && isNewestVersion(currentVersion: prevVersion, latestVersion: currentVersion) {
+            if isNewestVersion(currentVersion: prevVersion, latestVersion: currentVersion) {
                 let title: String = localizedString("Successfully updated")
                 let subtitle: String = localizedString("Stats was updated to v", currentVersion)
                 
@@ -109,52 +105,8 @@ extension AppDelegate {
         }
         
         self.updateDockIcon()
-        
-        self.checkIfShouldShowSupportWindow()
-        self.supportActivity.interval = 60 * 60 * 24 * 30
-        self.supportActivity.repeats = true
-        self.supportActivity.schedule { (completion: @escaping NSBackgroundActivityScheduler.CompletionHandler) in
-            DispatchQueue.main.async {
-                self.checkIfShouldShowSupportWindow()
-            }
-            completion(NSBackgroundActivityScheduler.Result.finished)
-        }
-        
-        self.supportRetryActivity.interval = 60 * 30
-        self.supportRetryActivity.repeats = true
-        self.supportRetryActivity.schedule { (completion: @escaping NSBackgroundActivityScheduler.CompletionHandler) in
-            DispatchQueue.main.async {
-                self.tryToShowSupportWindow()
-            }
-            completion(NSBackgroundActivityScheduler.Result.finished)
-        }
-        
-        if let updateInterval = AppUpdateInterval(rawValue: Store.shared.string(key: "update-interval", defaultValue: AppUpdateInterval.silent.rawValue)) {
-            self.updateActivity.invalidate()
-            self.updateActivity.repeats = true
-            
-            debug("Application update interval is '\(updateInterval.rawValue)'")
-            
-            switch updateInterval {
-            case .oncePerDay: self.updateActivity.interval = 60 * 60 * 24
-            case .oncePerWeek: self.updateActivity.interval = 60 * 60 * 24 * 7
-            case .oncePerMonth: self.updateActivity.interval = 60 * 60 * 24 * 30
-            case .atStart:
-                self.checkForNewVersion()
-                return
-            case .silent:
-                self.checkForNewVersion(silent: true)
-                return
-            default: return
-            }
-            
-            self.updateActivity.schedule { (completion: @escaping NSBackgroundActivityScheduler.CompletionHandler) in
-                self.checkForNewVersion()
-                completion(NSBackgroundActivityScheduler.Result.finished)
-            }
-        }
     }
-    
+
     internal func setup(completion: @escaping () -> Void) {
         if Store.shared.exist(key: "setupProcess") || Store.shared.exist(key: "runAtLoginInitialized") {
             completion()
@@ -172,6 +124,7 @@ extension AppDelegate {
         Store.shared.set(key: "setupProcess", value: true)
     }
     
+    #if STATS_UPSTREAM
     internal func checkForNewVersion(silent: Bool = false) {
         updater.check { result, error in
             if error != nil {
@@ -230,7 +183,6 @@ extension AppDelegate {
             }
         }
     }
-    
     public func checkIfShouldShowSupportWindow() {
         if !Store.shared.exist(key: "setupProcess") && !Store.shared.exist(key: "runAtLoginInitialized") {
             return
@@ -312,7 +264,8 @@ extension AppDelegate {
             self.ensureUpdateWindow().open(version)
         })
     }
-    
+    #endif
+
     @objc internal func listenForAppPause() {
         for m in modules {
             if self.pauseState && m.enabled {

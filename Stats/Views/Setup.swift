@@ -78,7 +78,7 @@ internal class SetupWindow: NSWindow, NSWindowDelegate {
 }
 
 private class SetupContainer: NSStackView {
-    private let pages: [NSView] = [SetupView_welcome(), SetupView_preset(), SetupView_startAtLogin(), SetupView_update(), SetupView_end()]
+    private let pages: [NSView] = [SetupView_welcome(), SetupView_preset(), SetupView_startAtLogin(), SetupView_end()]
     
     private var main: NSView = NSView()
     private var prevBtn: NSButton = NSButton()
@@ -502,6 +502,7 @@ private class SetupView_startAtLogin: NSStackView {
     }
 }
 
+#if STATS_UPSTREAM
 private class SetupView_update: NSStackView {
     private var value: AppUpdateInterval {
         get {
@@ -592,6 +593,7 @@ private class SetupView_update: NSStackView {
         Store.shared.set(key: "update-interval", value: key)
     }
 }
+#endif
 
 private class SetupView_end: NSStackView {
     init() {

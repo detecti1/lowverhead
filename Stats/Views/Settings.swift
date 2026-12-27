@@ -376,7 +376,9 @@ private class SidebarView: NSStackView {
         
         additionalButtons.addArrangedSubview(self.makeButton(title: localizedString("Settings"), image: self.settingsIcon, action: #selector(self.openSettings)))
         additionalButtons.addArrangedSubview(self.makeButton(title: localizedString("Support the application"), image: self.supportIcon, action: #selector(self.donate)))
-        additionalButtons.addArrangedSubview(self.makeButton(title: localizedString("Report a bug"), image: self.bugIcon, action: #selector(self.reportBug)))
+        if Lowverhead.repository != nil {
+            additionalButtons.addArrangedSubview(self.makeButton(title: localizedString("Report a bug"), image: self.bugIcon, action: #selector(self.reportBug)))
+        }
         additionalButtons.addArrangedSubview(pauseButton)
         additionalButtons.addArrangedSubview(self.makeButton(title: localizedString("Close application"), image: self.closeIcon, action: #selector(self.closeApp)))
         
@@ -475,7 +477,8 @@ private class SidebarView: NSStackView {
     }
     
     @objc private func reportBug() {
-        NSWorkspace.shared.open(URL(string: "https://github.com/exelban/stats/issues/new?template=bug_report.yml")!)
+        guard let repository = Lowverhead.repository else { return }
+        NSWorkspace.shared.open(repository.appendingPathComponent("issues/new"))
     }
     
     @objc private func donate(_ sender: NSButton) {

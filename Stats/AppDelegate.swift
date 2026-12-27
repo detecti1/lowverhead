@@ -21,7 +21,15 @@ import GPU
 import Bluetooth
 import Clock
 
-let updater = Updater(github: "exelban/stats", url: "https://api.mac-stats.com/release/latest")
+// Configured only when a Lowverhead repository is available for releases.
+enum Lowverhead {
+    static let repository: URL? = {
+        guard let value = Bundle.main.object(forInfoDictionaryKey: "LowverheadRepositoryURL") as? String,
+              let url = URL(string: value), url.scheme == "https", url.host != nil else { return nil }
+        return url
+    }()
+}
+
 var modules: [Module] = [
     CPU(),
     GPU(),
@@ -37,7 +45,6 @@ var modules: [Module] = [
 @main
 class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     internal var settingsWindow: SettingsWindow?
-    internal var updateWindow: UpdateWindow?
     internal var setupWindow: SetupWindow?
     internal var supportWindow: SupportWindow?
     
@@ -45,9 +52,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
     internal var combinedView: CombinedView = CombinedView()
     internal var modulesMounted: Bool = false
     
-    internal let updateActivity = NSBackgroundActivityScheduler(identifier: "eu.exelban.Stats.updateCheck")
-    internal let supportActivity = NSBackgroundActivityScheduler(identifier: "eu.exelban.Stats.support")
-    internal let supportRetryActivity = NSBackgroundActivityScheduler(identifier: "eu.exelban.Stats.supportRetry")
     
     internal var clickInNotification: Bool = false
     
@@ -85,7 +89,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
         
         NotificationCenter.default.addObserver(self, selector: #selector(self.listenForAppPause), name: .pause, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(self.handleToggleSettings), name: .toggleSettings, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(self.handlePopupVisibility), name: .popupVisibilityChanged, object: nil)
         
         info("Stats started in \((startingPoint.timeIntervalSinceNow * -1).rounded(toPlaces: 4)) seconds")
         self.startTS = Date()
@@ -137,13 +140,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
         self.ensureSettingsWindow().open(module: module)
     }
     
-    @objc private func handlePopupVisibility(_ notification: Notification) {
-        guard let state = notification.userInfo?["state"] as? Bool, !state else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-            self.tryToShowSupportWindow(interaction: true)
-        }
-    }
-    
     private func showSettingsIfNoActiveWidgets() {
         if self.pauseState { return }
         if Store.shared.bool(key: "CombinedModules", defaultValue: false), CombinedModulesWidget.current != .widgets { return }
@@ -157,17 +153,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
         let w = SettingsWindow()
         w.onClose = { [weak self] in
             self?.settingsWindow = nil
-            self?.tryToShowSupportWindow(interaction: true)
         }
         self.settingsWindow = w
-        return w
-    }
-    
-    internal func ensureUpdateWindow() -> UpdateWindow {
-        if let w = self.updateWindow { return w }
-        let w = UpdateWindow()
-        w.onClose = { [weak self] in self?.updateWindow = nil }
-        self.updateWindow = w
         return w
     }
     
@@ -191,19 +178,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
                                 didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         self.clickInNotification = true
-        
-        if let uri = response.notification.request.content.userInfo["url"] as? String {
-            debug("Downloading new version of app...")
-            if let url = URL(string: uri) {
-                updater.download(url, completion: { path in
-                    updater.install(path: path) { error in
-                        if let error {
-                            showAlert("Error update Stats", error, .critical)
-                        }
-                    }
-                })
-            }
-        }
         
         completionHandler()
     }

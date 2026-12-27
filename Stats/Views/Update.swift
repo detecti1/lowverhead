@@ -9,6 +9,7 @@
 //  Copyright © 2020 Serhiy Mytrovtsiy. All rights reserved.
 //
 
+#if STATS_UPSTREAM
 import Cocoa
 import Kit
 
@@ -353,3 +354,4 @@ private class UpdateView: NSView {
         }
     }
 }
+#endif
