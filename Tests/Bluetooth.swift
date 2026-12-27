@@ -74,6 +74,7 @@ class BluetoothTests: XCTestCase {
     
     func testDeviceReplacementAtSameCount() {
         let popup = Popup()
+        popup.prepareForDisplay()
         let settings = Settings()
         let notifications = Notifications(.bluetooth)
         let transitions = [["bluetooth", "mouse"], ["usb", "mouse"], ["bluetooth", "mouse"], ["mouse"], [], ["usb"]]
@@ -92,6 +93,14 @@ class BluetoothTests: XCTestCase {
             popup.batteryCallback(list)
             settings.setList(list)
             notifications.callback(list)
+
+            // A detached popup caches updates on the main queue until it appears.
+            let displayed = expectation(description: "Replay the latest Bluetooth devices")
+            DispatchQueue.main.async {
+                popup.appear()
+                displayed.fulfill()
+            }
+            wait(for: [displayed], timeout: 2)
             
             let rows = popup.subviews.compactMap({ $0 as? BLEView })
             XCTAssertEqual(rows.count, addresses.count)
