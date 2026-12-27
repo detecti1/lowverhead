@@ -1,37 +1,36 @@
-name: i18n check
+name: Localization
 
 on:
   push:
+    branches: [main]
     paths:
       - '.github/workflows/i18n.yaml'
       - 'Kit/scripts/i18n.py'
+      - 'Fork/Build/branding.py'
+      - 'Fork/Branding/*.json'
       - '**/*.strings'
       - '**/*.swift'
   pull_request:
+    branches: [main]
     paths:
       - '.github/workflows/i18n.yaml'
       - 'Kit/scripts/i18n.py'
+      - 'Fork/Build/branding.py'
+      - 'Fork/Branding/*.json'
       - '**/*.strings'
       - '**/*.swift'
+
+permissions:
+  contents: read
 
 jobs:
   check:
     runs-on: ubuntu-latest
-
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          python-version: "3.12"
+          persist-credentials: false
       - run: python3 Kit/scripts/i18n.py
-
-  scan:
-    runs-on: ubuntu-latest
-    continue-on-error: true
-
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
+      - run: python3 Fork/Build/branding.py
       - run: python3 Kit/scripts/i18n.py scan
+        continue-on-error: true

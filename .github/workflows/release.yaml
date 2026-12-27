@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository != 'exelban/stats' && startsWith(github.ref, 'refs/tags/v')
+    if: github.repository == 'detecti1/lowverhead' && startsWith(github.ref, 'refs/tags/v')
     runs-on: macos-26
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -24,6 +24,9 @@ jobs:
       - name: Test and build without signing credentials
         run: |
           [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          python3 Kit/scripts/i18n.py
+          python3 Fork/Build/branding.py
+          make test-smc
           swift test --package-path Collector -c release
           Fork/Validation/build.sh HEAD test
           Fork/Build/compile.sh "$RUNNER_TEMP"
