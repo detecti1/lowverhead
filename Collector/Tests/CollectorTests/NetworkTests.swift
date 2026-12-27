@@ -1,0 +1,47 @@
+import XCTest
+import Collector
+import CollectorProtocol
+@testable import LowverheadCollector
+
+final class NetworkTests: XCTestCase {
+    func testOrdinaryServiceWithholdsIncompleteResults() throws {
+        try XCTSkipIf(geteuid() == 0)
+        let service = Rankings()
+        guard case .permissionDenied = service.handle(.networkTotals),
+              case .permissionDenied = service.handle(.network(token: UUID(), limit: 5)) else { return XCTFail() }
+    }
+
+    func testRankingAndTotalsShareOnlyTheSnapshot() throws {
+        var time = 0.0, scans = 0
+        var samples: NetworkSnapshot = [
+            1: NetworkCounter(identity: 1, download: 10, upload: 20),
+            2: NetworkCounter(identity: 2, download: 30, upload: 40),
+            3: NetworkCounter(identity: 3, download: 50, upload: 60),
+            4: NetworkCounter(identity: 4, download: 70, upload: 80)
+        ]
+        let source = NetworkRankings(scan: { scans += 1; return samples }, now: { time })
+        let first = UUID(), second = UUID()
+        guard case .networkTotals(4, 160, 200) = try source.totals(),
+              case .warmingUp = try source.ranking(token: first, limit: 5) else { return XCTFail() }
+        XCTAssertEqual(scans, 1)
+
+        time = 1
+        samples[1]?.download += 1
+        guard case .warmingUp = try source.ranking(token: second, limit: 1) else { return XCTFail() }
+        time = 2
+        samples[1] = NetworkCounter(identity: 1, download: 21, upload: 0)
+        samples[2]?.upload += 12
+        samples[3] = NetworkCounter(identity: 30, download: 10000, upload: 20000)
+        samples[4] = nil
+        guard case let .network(rows) = try source.ranking(token: first, limit: 5),
+              case let .network(short) = try source.ranking(token: second, limit: 1),
+              case .networkTotals(3, 10051, 20052) = try source.totals() else { return XCTFail() }
+        XCTAssertEqual(scans, 3)
+        XCTAssertEqual(rows.map(\.pid), [2, 1])
+        XCTAssertEqual(rows.map(\.upload), [6, 0])
+        XCTAssertEqual(rows.map(\.download), [0, 5])
+        XCTAssertEqual(short.map(\.upload), [12])
+        time += 180
+        guard case .warmingUp = try source.ranking(token: first, limit: 5) else { return XCTFail() }
+    }
+}

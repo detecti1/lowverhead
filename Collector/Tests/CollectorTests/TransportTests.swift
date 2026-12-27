@@ -19,11 +19,13 @@ final class TransportTests: XCTestCase {
         }
     }
 
-    func testPowerHandshakePreservesOldClientsAndDetectsOldDaemons() {
+    func testHandshakePreservesOldClientsAndDetectsOldDaemons() {
         let legacy = xpc_dictionary_create_empty()
         xpc_dictionary_set_int64(legacy, "v1", 1)
         let current = Request.ping.message
-        XCTAssertFalse((1...4).contains(xpc_dictionary_get_int64(current, "v1")))
+        XCTAssertEqual(xpc_dictionary_get_int64(current, "v1"), 9)
+        guard case .ping? = Request(legacy) else { return XCTFail() }
+        xpc_dictionary_set_int64(legacy, "v1", 6)
         guard case .ping? = Request(legacy), case .ping? = Request(current) else { return XCTFail() }
         let token = UUID()
         XCTAssertEqual(xpc_dictionary_get_int64(Request.cpu(token: token, limit: 8).message, "v1"), 3)
@@ -33,6 +35,8 @@ final class TransportTests: XCTestCase {
     func testStrictRequestFields() {
         let token = UUID()
         guard case .cpu(token, 15)? = Request(Request.cpu(token: token, limit: 15).message),
+              case .network(token, 8)? = Request(Request.network(token: token, limit: 8).message),
+              case .networkTotals? = Request(Request.networkTotals.message),
               case .power(token, 8)? = Request(Request.power(token: token, limit: 8).message),
               case .disk(token, 1)? = Request(Request.disk(token: token, limit: 1).message),
               case .ram(true, 3)? = Request(Request.ram(combined: true, limit: 3).message) else {
@@ -41,6 +45,10 @@ final class TransportTests: XCTestCase {
         XCTAssertNil(Request(Request.cpu(token: token, limit: 16).message))
         XCTAssertNil(Request(Request.disk(token: token, limit: 0).message))
         XCTAssertNil(Request(Request.power(token: token, limit: 16).message))
+        XCTAssertNil(Request(Request.network(token: token, limit: 16).message))
+        let badTotals = Request.networkTotals.message
+        xpc_dictionary_set_int64(badTotals, "pid", 1)
+        XCTAssertNil(Request(badTotals))
         let badRAM = Request.ram(combined: false, limit: 1).message
         xpc_dictionary_set_string(badRAM, "combined", "true")
         XCTAssertNil(Request(badRAM))

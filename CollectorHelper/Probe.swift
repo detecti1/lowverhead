@@ -29,6 +29,9 @@ case "scan":
     do {
         try client.ping()
         expect(.invalidRequest) { _ = try client.ram(combined: false, limit: 16) }
+        expect(.invalidRequest) { _ = try client.network(token: UUID(), limit: 16) }
+        expect(.permissionDenied) { _ = try client.network(token: UUID(), limit: 8) }
+        expect(.permissionDenied) { _ = try client.networkTotals() }
         let cpu = UUID(), disk = UUID(), power = UUID()
         do {
             let ram = try client.ram(combined: true, limit: 8)

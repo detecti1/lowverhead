@@ -12,6 +12,7 @@ final class Rankings {
         let snapshot: ProcessSnapshot
     }
 
+    private let network = NetworkRankings()
     private let source: SnapshotSource
     private let now: () -> TimeInterval
     private let lock = NSLock()
@@ -29,6 +30,10 @@ final class Rankings {
             switch request {
             case .ping:
                 return .pong
+            case .networkTotals:
+                return try network.totals()
+            case let .network(token, limit):
+                return try network.ranking(token: token, limit: limit)
             case let .ram(combined, limit):
                 let (current, _) = try sample(for: nil)
                 return .ram(try current.ram(combined: combined, limit: limit))

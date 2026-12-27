@@ -23,10 +23,12 @@ package enum Request {
     case cpu(token: UUID, limit: Int)
     case disk(token: UUID, limit: Int)
     case power(token: UUID, limit: Int)
+    case network(token: UUID, limit: Int)
+    case networkTotals
 
     // Keep the original opcodes for existing clients. Old daemons reject the new
-    // ping, so app setup offers Repair before relying on the POWER operation.
-    private enum Operation: Int64 { case legacyPing = 1, ram, cpu, disk, power, pingWithPower }
+    // ping, so app setup offers Repair before relying on POWER and network operations.
+    private enum Operation: Int64 { case legacyPing = 1, ram, cpu, disk, power, pingWithPower, network, networkTotals, pingWithNetwork }
     package static let limits = 1...15
 
     package var message: xpc_object_t {
@@ -42,7 +44,12 @@ package enum Request {
         let operation: Operation
         switch self {
         case .ping:
-            operation = .pingWithPower
+            operation = .pingWithNetwork
+        case .networkTotals:
+            operation = .networkTotals
+        case let .network(token, limit):
+            operation = .network
+            delta(token, limit)
         case let .ram(combined, limit):
             operation = .ram
             xpc_dictionary_set_bool(object, "combined", combined)
@@ -65,7 +72,12 @@ package enum Request {
         guard xpc_get_type(object) == XPC_TYPE_DICTIONARY,
               let operation = Operation(rawValue: xpc_dictionary_get_int64(object, "v1")) else { return nil }
         let count = xpc_dictionary_get_count(object)
-        if operation == .legacyPing || operation == .pingWithPower {
+        if operation == .networkTotals {
+            guard count == 1 else { return nil }
+            self = .networkTotals
+            return
+        }
+        if operation == .legacyPing || operation == .pingWithPower || operation == .pingWithNetwork {
             guard count == 1 else { return nil }
             self = .ping
             return
@@ -82,6 +94,7 @@ package enum Request {
             switch operation {
             case .cpu: self = .cpu(token: token, limit: limit)
             case .disk: self = .disk(token: token, limit: limit)
+            case .network: self = .network(token: token, limit: limit)
             case .power: self = .power(token: token, limit: limit)
             default: return nil
             }
@@ -92,6 +105,9 @@ package enum Request {
 package enum Reply: Codable {
     case pong, invalidRequest, untrusted, warmingUp, permissionDenied, scanFailed
     case ram([ProcessUsage]), cpu([ProcessUsage]), disk([DiskUsage]), power([ProcessUsage])
+
+    case network([NetworkUsage])
+    case networkTotals(count: Int, download: Int64, upload: Int64)
 
     private static let capacity = 4096
 

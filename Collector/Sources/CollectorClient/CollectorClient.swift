@@ -49,6 +49,18 @@ public struct CollectorClient: Sendable {
         return rows
     }
 
+    public func network(token: UUID, limit: Int) throws -> [NetworkUsage] {
+        guard case let .network(rows) = try call(.network(token: token, limit: limit)), rows.count <= limit
+        else { throw CollectorClientError.invalidReply }
+        return rows
+    }
+
+    public func networkTotals() throws -> (count: Int, download: Int64, upload: Int64) {
+        guard case let .networkTotals(count, download, upload) = try call(.networkTotals),
+              count >= 0, download >= 0, upload >= 0 else { throw CollectorClientError.invalidReply }
+        return (count, download, upload)
+    }
+
     private final class Pending {
         let ready = DispatchSemaphore(value: 0)
         var result: Result<Reply, CollectorClientError> = .failure(.unavailable)
