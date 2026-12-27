@@ -155,10 +155,18 @@ public class DB {
     public func recordHistory<T: Encodable>(key: String, value: T, at: Date = Date(), duration: TimeInterval = 1) {
         guard !key.isEmpty, at.timeIntervalSince1970.isFinite, duration.isFinite, duration > 0 else { return }
         guard at.addingTimeInterval(60) > at else { return }
-        guard let snapshot = try? JSONEncoder().encode(value),
-              let object = try? JSONSerialization.jsonObject(with: snapshot, options: .fragmentsAllowed) else { return }
+        guard let snapshot = try? JSONEncoder().encode(value) else { return }
         var values: [String: Double] = [:]
-        self.historyValues(object, path: "", values: &values)
+        // HistoryValues already supplies the numeric fields. Keep the encoded snapshot for replay.
+        if T.self == [String: Double].self, let fields = value as? [String: Double] {
+            values.reserveCapacity(fields.count)
+            for (key, number) in fields {
+                values["/field:\(DB.historyPath(key))"] = number
+            }
+        } else {
+            guard let object = try? JSONSerialization.jsonObject(with: snapshot, options: .fragmentsAllowed) else { return }
+            self.historyValues(object, path: "", values: &values)
+        }
         
         self.historyQueue.async {
             let cutoff = Date().addingTimeInterval(-self.historyRetention)
@@ -245,7 +253,8 @@ public class DB {
     
     internal static func historyPath(_ value: String) -> String {
         // Segment types distinguish fields, array indices and device identities.
-        value.replacingOccurrences(of: "~", with: "~0").replacingOccurrences(of: "/", with: "~1")
+        guard value.utf8.contains(UInt8(ascii: "~")) || value.utf8.contains(UInt8(ascii: "/")) else { return value }
+        return value.replacingOccurrences(of: "~", with: "~0").replacingOccurrences(of: "/", with: "~1")
     }
     
     private func historyIdentity(_ object: [String: Any]) -> String? {
