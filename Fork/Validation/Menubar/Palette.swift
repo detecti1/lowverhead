@@ -1,0 +1,131 @@
+import AppKit
+import Kit
+@testable import StatsCPU
+@testable import StatsRAM
+@testable import StatsNet
+
+func color(_ key: String, _ fallback: SColor) -> NSColor {
+    SColor.fromString(Store.shared.string(key: key, defaultValue: fallback.key)).additional as! NSColor
+}
+
+private func capturePanels(_ popups: [PopupWrapper], dark: Bool, name: String) throws {
+    let width = Constants.Popup.width
+    let frame = NSRect(x: 0, y: 0, width: (width + 12) * 3, height: 423)
+    let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+    window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+    let view = window.contentView!
+    view.wantsLayer = true
+    view.layer?.backgroundColor = NSColor(white: dark ? 0.15 : 0.95, alpha: 1).cgColor
+    for (i, popup) in popups.enumerated() {
+        view.addSubview(popup)
+        popup.prepareForDisplay()
+        popup.resizeToFitContent()
+        popup.setFrameOrigin(NSPoint(x: 6 + CGFloat(i) * (width + 12), y: frame.height - popup.frame.height))
+    }
+    let bitmap = bitmap2x(frame.size)
+    for _ in 0..<2 {
+        flush()
+        view.layoutSubtreeIfNeeded()
+        view.cacheDisplay(in: frame, to: bitmap)
+    }
+    try bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: name + ".png"))
+    for popup in popups { popup.removeFromSuperview() }
+}
+
+private func panels() -> [PopupWrapper] {
+    let cpu = StatsCPU.Popup(.CPU)
+    let ram = StatsRAM.Popup(.RAM)
+    let net = StatsNet.Popup(.network)
+    let gb = 1_073_741_824.0
+    let cores = SystemKit.shared.device.info.cpu?.cores ?? []
+    for i in 0..<180 {
+        let wave = sin(Double(i - 179) / 5)
+        let usage = 0.56 + wave * 0.09
+        cpu.loadCallback(CPU_Load(totalUsage: usage, usagePerCore: cores.map { $0.type == .super ? 0.32 : 0.68 },
+                                  usageECores: 0.24, usagePCores: 0.68, usageSCores: 0.32, systemLoad: 0.16, userLoad: usage - 0.16, idleLoad: 1 - usage))
+        let total = 32 * gb
+        ram.loadCallback(RAM_Usage(total: total, used: total * 0.59, free: total * 0.41,
+            active: total * 0.35, inactive: gb, wired: total * 0.10, compressed: total * 0.13,
+            app: total * 0.36, cache: gb, swap: Swap(total: 0, used: 0, free: 0),
+            pressure: Pressure(level: 1, value: .normal, percentage: 32), swapins: 0, swapouts: 0))
+        net.usageCallback(Network_Usage(bandwidth: Bandwidth(upload: Int64(36_000 * (1 + wave * 0.5)), download: Int64(193_000 * (1 - wave * 0.2))),
+                                      total: Bandwidth(upload: 30_000_000, download: 150_000_000)))
+    }
+    flush()
+    return [cpu, ram, net]
+}
+
+func checkPalette() throws {
+    for module in ["CPU", "RAM", "Network"] { Store.shared.set(key: module + "_processes", value: 0) }
+    try capturePanels(panels(), dark: true, name: "panels-dark")
+    try capturePanels(panels(), dark: false, name: "panels-light")
+    try checkClusters()
+    try checkOverrides()
+}
+
+private func pickers(_ view: NSView) -> [NSPopUpButton] {
+    if let picker = view as? NSPopUpButton, picker.itemArray.contains(where: {
+        ($0.representedObject as? String)?.hasPrefix("lowverhead.") == true
+    }) { return [picker] }
+    return view.subviews.flatMap(pickers)
+}
+
+private func checkOverrides() throws {
+    let cpuKey = "CPU_pCoresColor", ramKey = "RAM_wiredColor", netKey = "Network_uploadColor"
+    let custom = SColor.custom(NSColor(deviceRed: 0.52, green: 0.88, blue: 0.32, alpha: 1))
+    let overrides = [cpuKey: custom, ramKey: SColor.secondOrange, netKey: SColor.secondGreen,
+                     "Network_speed_uploadColor": SColor.monochrome, "Network_network_chart_downloadColor": SColor.indigo]
+    for (key, value) in overrides {
+        precondition(!Store.shared.exist(key: key))
+        Store.shared.set(key: key, value: value.key)
+    }
+    defer { for key in overrides.keys { Store.shared.remove(key) } }
+    let popups = panels()
+    let views = popups.map { $0.settings()! } + [SpeedWidget(title: "Network", config: nil).settings(),
+                                              NetworkChart(title: "Network", config: nil).settings()]
+    let expected = [
+        ["lowverhead.pink", "lowverhead.blue", "lowverhead.teal", "custom", "lowverhead.blue", "lowverhead.blue"],
+        ["lowverhead.blue", "secondOrange", "lowverhead.yellow", "lowverhead.blue"],
+        ["lowverhead.blue", "secondGreen"],
+        ["lowverhead.blue", "monochrome"],
+        ["indigo", "lowverhead.pink"]
+    ]
+    for (view, keys) in zip(views, expected) {
+        precondition(pickers(view).compactMap { $0.selectedItem?.representedObject as? String } == keys)
+    }
+    precondition(pickers(SpeedWidget(title: "Disk", config: nil).settings()).isEmpty)
+    try capturePanels(popups, dark: true, name: "panels-custom")
+    let items = widgets()
+    update(items)
+    _ = try capture("palette-custom", items: items, dark: true, fills: [custom])
+    for (key, value) in overrides {
+        precondition(Store.shared.string(key: key, defaultValue: "") == value.key)
+    }
+    // Restore one color via the actual popup control and keep the other overrides.
+    let picker = pickers(views[0])[3]
+    picker.selectItem(at: 0)
+    precondition(picker.sendAction(picker.action, to: picker.target))
+    precondition(Store.shared.string(key: cpuKey, defaultValue: "") == MetricPalette.performance.key)
+    precondition(Store.shared.string(key: ramKey, defaultValue: "") == SColor.secondOrange.key)
+    update(items)
+    _ = try capture("palette-restored", items: items, dark: true, fills: [MetricPalette.performance])
+}
+
+private func checkClusters() throws {
+    let items = widgets()
+    let chart = items[0] as! BarChart
+    precondition(chart.usesClusterColors)
+    update(items)
+    for (name, colors) in [
+        ("efficiency-performance", [MetricPalette.efficiency, MetricPalette.performance]),
+        ("three-clusters", [MetricPalette.efficiency, MetricPalette.performance, MetricPalette.superCore])
+    ] {
+        chart.setValue(colors.map { [ColorValue(0.64, color: $0.additional as? NSColor)] })
+        flush()
+        _ = try capture(name, items: items, dark: true, fills: colors)
+    }
+    chart.colorState = .secondOrange
+    precondition(!chart.usesClusterColors)
+    update(items)
+    _ = try capture("fixed-color", items: items, dark: true)
+}

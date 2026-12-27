@@ -28,10 +28,17 @@ func widgets() -> [WidgetWrapper] {
 }
 
 func update(_ items: [WidgetWrapper], low: Bool = false) {
-    (items[0] as! BarChart).setValue([[ColorValue(low ? 0.02 : 0.68)], [ColorValue(low ? 0 : 0.32)]])
+    let cpu = items[0] as! BarChart
+    cpu.setValue([
+        [ColorValue(low ? 0.02 : 0.68, color: cpu.usesClusterColors ? color("CPU_pCoresColor", MetricPalette.performance) : nil)],
+        [ColorValue(low ? 0 : 0.32, color: cpu.usesClusterColors ? color("CPU_sCoresColor", MetricPalette.superCore) : nil)]
+    ])
     (items[1] as! StackWidget).setValues([Stack_t(key: "CPU", value: low ? "100°" : "44°"), Stack_t(key: "GPU", value: "39°")])
-    (items[2] as! PieChart).setValue([ColorValue(0.35, color: .systemBlue), ColorValue(0.10, color: .systemOrange),
-                                      ColorValue(0.13, color: .systemPink)])
+    (items[2] as! PieChart).setValue([
+        ColorValue(0.35, color: color("RAM_appColor", MetricPalette.appMemory)),
+        ColorValue(0.10, color: color("RAM_wiredColor", MetricPalette.wired)),
+        ColorValue(0.13, color: color("RAM_compressedColor", MetricPalette.compressed))
+    ])
     (items[3] as! SpeedWidget).setValue(input: low ? 1_234_567_890 : 193_000, output: low ? 0 : 36_000)
     flush()
 }
@@ -43,7 +50,7 @@ func bitmap2x(_ size: CGSize) -> NSBitmapImageRep {
     return bitmap
 }
 
-func capture(_ name: String, items: [WidgetWrapper], dark: Bool) throws -> Data {
+func capture(_ name: String, items: [WidgetWrapper], dark: Bool, fills: [SColor] = []) throws -> Data {
     let frame = NSRect(x: 0, y: 0, width: 264, height: 32)
     let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
     window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
@@ -68,6 +75,15 @@ func capture(_ name: String, items: [WidgetWrapper], dark: Bool) throws -> Data 
     flush()
     let bitmap = render()
     precondition(items.allSatisfy { frame.contains($0.frame) })
+    if !fills.isEmpty {
+        var missing = Set(fills.compactMap { ($0.additional as? NSColor)?.hexString })
+        for y in 0..<bitmap.pixelsHigh where !missing.isEmpty {
+            for x in 0..<bitmap.pixelsWide {
+                if let pixel = bitmap.colorAt(x: x, y: y) { missing.remove(pixel.hexString) }
+            }
+        }
+        precondition(missing.isEmpty, "\(name) missing fills: \(missing)")
+    }
     let data = bitmap.representation(using: .png, properties: [:])!
     try data.write(to: URL(fileURLWithPath: name + ".png"))
     print(name, items.map { $0.frame.width })
@@ -109,8 +125,9 @@ let settings = items.map { $0.settings() }
 let switches = settings.compactMap { styleSwitch(in: $0) }
 precondition(switches.count == 4 && switches.allSatisfy { $0.state == .off })
 for control in switches { control.performClick(nil) }
-flush()
-let styled = try capture("dark", items: items, dark: true)
+update(items)
+let styled = try capture("dark", items: items, dark: true,
+                         fills: [MetricPalette.performance, MetricPalette.superCore, MetricPalette.compressed])
 precondition(original != styled)
 _ = try capture("light", items: items, dark: false)
 try captureSettings(widgets().map { $0.settings() })
@@ -119,6 +136,7 @@ precondition(restored.allSatisfy { styleSwitch(in: $0.settings())?.state == .on 
 update(restored)
 let persisted = try capture("persisted", items: restored, dark: true)
 precondition(styled == persisted)
+try checkPalette()
 Store.shared.set(key: "Network_speedUnit", value: SizeUnit.KB.key)
 update(restored, low: true)
 _ = try capture("long", items: restored, dark: true)
@@ -135,7 +153,7 @@ _ = try capture("custom", items: custom, dark: false)
 precondition(custom[3].frame.width < items[3].frame.width)
 Store.shared.remove("Network_speed_icon")
 for control in switches { control.performClick(nil) }
-flush()
+update(items)
 let reverted = try capture("reverted", items: items, dark: true)
 precondition(original == reverted)
 for other in [BarChart(title: "GPU", config: nil), PieChart(title: "Disk", config: nil),
