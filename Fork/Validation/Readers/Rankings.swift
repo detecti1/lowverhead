@@ -26,7 +26,7 @@ private func check<Row: Codable>(_ reader: NativeProcessReader<Row>, _ kind: Mod
     require(callbacks.isEmpty && !reader.active, "hidden read")
     reader.unlock()
     reader.start()
-    // The isolated probe has no trusted service hash, so this exercises the actual rejection path.
+    // The isolated probe has no pinned signing certificate, so this exercises the actual rejection path.
     waitUntil({ !callbacks.isEmpty }, "missing rejection callback")
     RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
     require(callbacks.count == 1, "\(kind) received \(callbacks.count) startup callbacks")
