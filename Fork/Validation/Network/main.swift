@@ -177,8 +177,28 @@ store.set(key: "Network_HTTPHost", value: httpHost)
 reader.start()
 check(reader.active && ConnectivityReader.pendingStatus == localizedString("Unknown"))
 waitFor("HTTP HEAD on loopback") { receivedHead }
+// Local TCP can bypass lo0 accounting. Send a known UDP payload to our own socket
+// so the bandwidth assertion does not depend on how URLSession delivered HEAD.
+func sendLoopbackDatagram() {
+    let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
+    check(fd >= 0, "UDP socket")
+    defer { close(fd) }
+    var address = sockaddr_in()
+    address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+    address.sin_family = sa_family_t(AF_INET)
+    address.sin_addr.s_addr = inet_addr("127.0.0.1")
+    var size = socklen_t(address.sin_len)
+    let payload = [UInt8](repeating: 1, count: 512)
+    withUnsafeMutablePointer(to: &address) {
+        $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { target in
+            check(Darwin.bind(fd, target, size) == 0 && getsockname(fd, target, &size) == 0, "UDP bind")
+            check(sendto(fd, payload, payload.count, 0, target, size) == payload.count, "UDP send")
+        }
+    }
+}
+sendLoopbackDatagram()
 usage.read()
-check(usage.usage.bandwidth.upload > 0 && usage.usage.bandwidth.download > 0, "Missing loopback counters")
+check(usage.usage.bandwidth.upload >= 512 && usage.usage.bandwidth.download >= 512, "Missing loopback counters")
 usage.terminate()
 ConnectivityReader.enabled = false
 reader.stop()
