@@ -29,6 +29,7 @@ public struct Stack_t: KeyValue_p {
 }
 
 public class StackWidget: WidgetWrapper {
+    private let styleOption: MenubarStyle?
     private var modeState: StackMode = .auto
     private var fixedSizeState: Bool = false
     private var monospacedFontState: Bool = false
@@ -52,6 +53,7 @@ public class StackWidget: WidgetWrapper {
     }
     
     public init(title: String, config: NSDictionary?, preview: Bool = false) {
+        self.styleOption = title == "Sensors" ? MenubarStyle(module: title, type: .stack) : nil
         self.fitToContent = config?["Fit to content"] as? Bool ?? false
         if let config, preview {
             if let previewConfig = config["Preview"] as? NSDictionary {
@@ -205,9 +207,10 @@ public class StackWidget: WidgetWrapper {
             alignment = self.alignment
         }
         
-        let key = "two|\(monospacedFontState)|\(alignment.rawValue)"
+        let compact = self.styleOption?.enabled == true
+        let key = "two|\(compact)|\(monospacedFontState)|\(alignment.rawValue)"
         let attributes: () -> [NSAttributedString.Key: Any] = {
-            let font: NSFont = monospacedFontState
+            let font: NSFont = compact ? (monospacedFontState ? MenuText.digits : MenuText.font) : monospacedFontState
                 ? NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .light)
                 : NSFont.systemFont(ofSize: 10, weight: .light)
             let style = NSMutableParagraphStyle()
@@ -228,6 +231,11 @@ public class StackWidget: WidgetWrapper {
             width = self.columnWidth(max(top.width, bottom?.width ?? 0), key: key, minimumTextWidth: 20)
         }
         
+        if compact {
+            MenuText.draw(top.string, x: x, width: width, height: self.frame.height, top: true)
+            if let bottom { MenuText.draw(bottom.string, x: x, width: width, height: self.frame.height, top: false) }
+            return width
+        }
         top.string.draw(with: CGRect(x: x, y: rowHeight+1, width: width, height: rowHeight))
         if let bottom {
             bottom.string.draw(with: CGRect(x: x, y: 1, width: width, height: rowHeight))
@@ -283,6 +291,7 @@ public class StackWidget: WidgetWrapper {
     
     public override func settings() -> NSView {
         let view = SettingsContainerView()
+        self.styleOption?.addSwitch(to: view) { [weak self] in self?.redraw() }
         
         var rows = [
             PreferencesRow(localizedString("Display mode"), component: self.selectView(
