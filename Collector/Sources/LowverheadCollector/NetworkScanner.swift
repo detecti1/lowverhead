@@ -62,9 +62,10 @@ struct NetworkStatistics {
         let queue = DispatchQueue(label: "local.lowverhead.collector.network")
         let ready = DispatchSemaphore(value: 0)
         var result: NetworkSnapshot?
-        var sources = [Source: NSDictionary]()
+        var sources = [Source: NSDictionary?]()
         guard let manager = create(nil, queue, { source in
-            sources[source] = properties(source)?.takeRetainedValue()
+            // Keep unresolved live sources until counts arrive or the source is removed.
+            sources.updateValue(properties(source)?.takeRetainedValue(), forKey: source)
             counts(source) { sources[source] = $0 }
             removed(source) { sources.removeValue(forKey: source) }
         }) else { throw CollectorError.scanFailed }
@@ -77,22 +78,26 @@ struct NetworkStatistics {
         udp(manager, 0)
         query(manager) {
             defer { ready.signal() }
-            var snapshot = NetworkSnapshot()
-            for row in sources.values {
-                guard let pid = (row["processID"] as? NSNumber)?.int32Value,
-                      let identity = (row["uniqueProcessID"] as? NSNumber)?.uint64Value,
-                      let rx = (row["rxBytes"] as? NSNumber)?.int64Value,
-                      let tx = (row["txBytes"] as? NSNumber)?.int64Value,
-                      pid >= 0, rx >= 0, tx >= 0 else { return }
-                var counter = snapshot[pid] ?? NetworkCounter(identity: identity, download: 0, upload: 0)
-                guard counter.identity == identity else { return }
-                counter.download += rx
-                counter.upload += tx
-                snapshot[pid] = counter
-            }
-            result = snapshot
+            result = Self.aggregate(sources)
         }
         guard ready.wait(timeout: .now() + 1) == .success, let result else { throw CollectorError.scanFailed }
         return result
+    }
+
+    static func aggregate(_ sources: [Source: NSDictionary?]) -> NetworkSnapshot? {
+        var snapshot = NetworkSnapshot()
+        for row in sources.values {
+            guard let row, let pid = (row["processID"] as? NSNumber)?.int32Value,
+                  let identity = (row["uniqueProcessID"] as? NSNumber)?.uint64Value,
+                  let rx = (row["rxBytes"] as? NSNumber)?.int64Value,
+                  let tx = (row["txBytes"] as? NSNumber)?.int64Value,
+                  pid >= 0, rx >= 0, tx >= 0 else { return nil }
+            var counter = snapshot[pid] ?? NetworkCounter(identity: identity, download: 0, upload: 0)
+            guard counter.identity == identity else { return nil }
+            counter.download += rx
+            counter.upload += tx
+            snapshot[pid] = counter
+        }
+        return snapshot
     }
 }

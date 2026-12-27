@@ -11,6 +11,19 @@ final class NetworkTests: XCTestCase {
               case .permissionDenied = service.handle(.network(token: UUID(), limit: 5)) else { return XCTFail() }
     }
 
+    func testUnresolvedLiveSourceInvalidatesWholeSnapshot() {
+        let first = UnsafeRawPointer(bitPattern: 1)!
+        let second = UnsafeRawPointer(bitPattern: 2)!
+        let row: NSDictionary = ["processID": 7, "uniqueProcessID": 11, "rxBytes": 10, "txBytes": 20]
+        var sources: [NetworkStatistics.Source: NSDictionary?] = [first: row, second: nil]
+        XCTAssertNil(NetworkStatistics.aggregate(sources))
+        sources[second] = row
+        XCTAssertEqual(NetworkStatistics.aggregate(sources)?[7]?.download, 20)
+        sources.removeValue(forKey: second)
+        XCTAssertEqual(NetworkStatistics.aggregate(sources)?[7]?.download, 10)
+        XCTAssertEqual(NetworkStatistics.aggregate([:]), [:])
+    }
+
     func testLoopbackCountersDisappearWhenTheSocketCloses() throws {
         let api = try XCTUnwrap(NetworkStatistics.shared)
         let pid = getpid()
