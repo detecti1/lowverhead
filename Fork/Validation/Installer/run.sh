@@ -48,7 +48,10 @@ manage install
 reject remove $((EUID + 1))
 reject install "$EUID" "$other"
 # Simulate upgrading a deployed legacy CDHash binding, including rollback.
-plutil -replace ProgramArguments.2 -string "$other" "$plist"
+# Some plutil versions insert at an array index even with -replace.
+plutil -remove ProgramArguments.2 "$plist"
+plutil -insert ProgramArguments.2 -string "$other" "$plist"
+[[ $(plutil -extract ProgramArguments.3 raw "$plist") == "$EUID" ]] || exit 1
 cp "$plist" "$work/previous"
 touch "$TEST_ROOT/fail"
 reject install

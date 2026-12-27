@@ -23,7 +23,14 @@ enum CollectorSetup {
             case "--collector-check": try RankingService.ping()
             case "--collector-verify": try RankingService.verify()
             case "--collector-preflight": try manage("preflight")
-            case "--collector-install": try manage("install")
+            case "--collector-install":
+                // A compatible, trusted service survives normal app upgrades.
+                // The explicit Repair action in Settings can still replace it.
+                if (try? RankingService.ping()) != nil {
+                    print("Reusing the installed collector")
+                } else {
+                    try manage("install")
+                }
             case "--collector-uninstall":
                 try manage("remove")
                 Store.shared.remove(ready)
