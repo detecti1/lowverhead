@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$(pwd -P)
+identity=$(Fork/Signing/identity.sh)
 out=$(mktemp -d "${TMPDIR:-/tmp}/lowverhead.XXXXXX")
 out=$(cd "$out" && pwd -P)
 mkdir "$out/source"
@@ -42,15 +43,17 @@ cp LICENSE "$resources/Licenses/Stats-LICENSE.txt"
 cp Kit/lldb/LICENSE.txt "$resources/Licenses/LevelDB-LICENSE.txt"
 cp Kit/lldb/Snappy-LICENSE.txt "$resources/Licenses/"
 
-# Sign inside out. embed.sh pins the collector's signature in Info.plist.
-sign=(codesign --force --sign - --options runtime --timestamp=none)
+# Sign inside out. embed.sh records the public signing identity in Info.plist.
+sign=(codesign --force --sign "$identity" --options runtime --timestamp=none)
 for component in "$app"/Contents/Frameworks/*.framework "$app/Contents/Library/LoginItems/LaunchAtLogin.app"; do
   "${sign[@]}" "$component"
 done
-CollectorHelper/embed.sh "$out/source" "$app"
+CollectorHelper/embed.sh "$out/source" "$app" "$identity"
 codesign --verify --strict "$app/Contents/Helpers/LowverheadCollector"
 "${sign[@]}" --entitlements "Stats/Supporting Files/Stats.entitlements" "$app"
-codesign --verify --deep --strict "$app"
+codesign --verify --deep --strict -R="identifier \"local.lowverhead.app\" and certificate leaf = H\"$identity\"" "$app"
+
+"$app/Contents/MacOS/Lowverhead" --collector-preflight
 
 dest="$root/build/Lowverhead.app"
 if [[ -L "$dest" || ( -d "$dest" && $(plutil -extract CFBundleIdentifier raw "$dest/Contents/Info.plist") != local.lowverhead.app ) ]]; then
@@ -60,5 +63,5 @@ fi
 mkdir -p "$dest"
 rsync -aI --delete "$app/" "$dest/"
 codesign --verify --deep --strict "$dest"
-codesign -dvvv "$dest" 2>&1 | grep -E '^(Identifier|CDHash)='
+codesign -d -r- "$dest" 2>&1
 echo "Built $dest"

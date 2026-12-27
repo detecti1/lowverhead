@@ -3,7 +3,7 @@ import Cocoa
 
 public enum RankingService {
     private static let client = CollectorClient(
-        serviceHash: Bundle.main.object(forInfoDictionaryKey: "LowverheadCollectorCDHash") as? String ?? ""
+        signingCertificate: Bundle.main.object(forInfoDictionaryKey: "LowverheadSigningCertificate") as? String ?? ""
     )
 
     public static func ping() throws { try client.ping() }

@@ -32,29 +32,32 @@ MOCK
 sed -e 's|/Library|"$TEST_ROOT"|g' -e 's/\$EUID == 0/\$EUID != 0/' \
     -e 's/$(stat -f %u "$1") == 0/$(stat -f %u "$1") == "$EUID"/' CollectorHelper/manage.sh >> "$script"
 if grep -E '/Library|/usr/bin/sudo|/bin/launchctl' "$script"; then exit 1; fi
-hash=$(codesign -dvvvv "$app" 2>&1 | sed -n 's/^CDHash=//p')
+pin=$(plutil -extract LowverheadSigningCertificate raw "$app/Contents/Info.plist")
 digest=$(plutil -extract LowverheadCollectorSHA256 raw "$app/Contents/Info.plist")
 other=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-manage() { /bin/bash "$script" "$1" "${2:-$EUID}" "$app" "${3:-$hash}" "${4:-$digest}"; }
+manage() { /bin/bash "$script" "$1" "${2:-$EUID}" "$app" "${3:-$pin}" "${4:-$digest}"; }
 reject() { if manage "$@"; then echo "Unexpected success: $1" >&2; exit 1; fi; }
-reject install "$EUID" "$hash" "$other$other"
-reject install "$EUID" "$hash" "${other}${other:0:24}"
+reject install "$EUID" "$pin" "$other$other"
+reject install "$EUID" "$pin" "${other}${other:0:24}"
 touch "$TEST_ROOT/fail"
 reject install
 [[ ! -e $plist && ! -e $binary && ! -e $TEST_ROOT/loaded ]] || exit 1
 rm "$TEST_ROOT/fail"
 manage install
 [[ -e $TEST_ROOT/loaded && $(stat -f %Lp "$plist") == 644 && $(stat -f %Lp "$binary") == 755 ]] || exit 1
-cp "$plist" "$work/previous"
 reject remove $((EUID + 1))
-touch "$TEST_ROOT/fail"
 reject install "$EUID" "$other"
+# Simulate upgrading a deployed legacy CDHash binding, including rollback.
+plutil -replace ProgramArguments.2 -string "$other" "$plist"
+cp "$plist" "$work/previous"
+touch "$TEST_ROOT/fail"
+reject install
 cmp "$plist" "$work/previous"
 cmp "$binary" "$app/Contents/Helpers/LowverheadCollector"
 [[ -e $TEST_ROOT/loaded ]] || exit 1
 rm "$TEST_ROOT/fail"
-manage install "$EUID" "$other"
-[[ $(plutil -extract ProgramArguments.2 raw "$plist") == "$other" ]] || exit 1
+manage install
+[[ $(plutil -extract ProgramArguments.2 raw "$plist") == "$pin" ]] || exit 1
 manage remove
 [[ ! -e $plist && ! -e $binary && ! -e $TEST_ROOT/loaded ]] || exit 1
 ln -s "$work/previous" "$binary"

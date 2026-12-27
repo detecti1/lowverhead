@@ -45,8 +45,10 @@ enum CollectorSetup {
         guard SecCodeCopySelf([], &code) == errSecSuccess, let code,
               SecCodeCopyStaticCode(code, [], &signed) == errSecSuccess, let signed,
               SecStaticCodeCheckValidity(signed, flags, nil) == errSecSuccess,
-              SecCodeCopySigningInformation(signed, [], &details) == errSecSuccess,
-              let hash = (details as? [String: Any])?[kSecCodeInfoUnique as String] as? Data,
+              SecCodeCopySigningInformation(signed, SecCSFlags(rawValue: kSecCSSigningInformation), &details) == errSecSuccess,
+              let chain = (details as? [String: Any])?[kSecCodeInfoCertificates as String] as? [SecCertificate],
+              let leaf = chain.first,
+              let pin = app.object(forInfoDictionaryKey: "LowverheadSigningCertificate") as? String,
               let resource = app.url(forResource: "manage-collector", withExtension: "sh"),
               let digest = app.object(forInfoDictionaryKey: "LowverheadCollectorSHA256") as? String,
               let installer = app.object(forInfoDictionaryKey: "LowverheadInstallerSHA256") as? String
@@ -55,9 +57,11 @@ enum CollectorSetup {
         let helper = app.bundleURL.appendingPathComponent("Contents/Helpers/LowverheadCollector")
         let script = try Data(contentsOf: resource)
         func hex(_ bytes: some Sequence<UInt8>) -> String { bytes.map { String(format: "%02x", $0) }.joined() }
-        guard hex(SHA256.hash(data: script)) == installer,
+        // Match the actual signing leaf to the pin sealed in Info.plist.
+        guard hex(Insecure.SHA1.hash(data: SecCertificateCopyData(leaf) as Data)) == pin,
+              hex(SHA256.hash(data: script)) == installer,
               try hex(SHA256.hash(data: Data(contentsOf: helper))) == digest,
-              let body = String(data: script, encoding: .utf8), hash.count == 20 else { throw Failure.invalidBundle }
+              let body = String(data: script, encoding: .utf8) else { throw Failure.invalidBundle }
         if action == "preflight" { return }
 
         // Pass the checked bytes directly. Never ask root to source a file at a writable path.
@@ -71,7 +75,7 @@ enum CollectorSetup {
             end repeat
             return do shell script cmd with administrator privileges
         end run
-        """, body, action, String(getuid()), app.bundlePath, hex(hash), digest]
+        """, body, action, String(getuid()), app.bundlePath, pin, digest]
         let pipe = Pipe()
         task.standardError = pipe
         try task.run()
@@ -93,8 +97,8 @@ enum CollectorSetup {
     }
 
     private static var explanation: String {
-        text("CPU, memory and disk rankings need a read-only system service. macOS will request administrator approval. The service starts on demand and accepts this build for your account only. You can remove it in Settings.",
-             "CPU、内存和磁盘排行需要只读系统服务。macOS 会请求管理员授权。服务按需启动，只接受当前账户的本次构建，可在设置中卸载。")
+        text("CPU, memory and disk rankings need a read-only system service. macOS will request administrator approval. The service starts on demand and accepts Lowverhead builds signed with your local certificate for your account only. You can remove it in Settings.",
+             "CPU、内存和磁盘排行需要只读系统服务。macOS 会请求管理员授权。服务按需启动，仅允许当前账户使用本机证书签名的 Lowverhead，可在设置中卸载。")
     }
 
     static func prepare() -> Bool {

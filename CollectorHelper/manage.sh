@@ -6,9 +6,9 @@ export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 umask 077
 cd /
 [[ $EUID == 0 && $# == 5 ]] || exit 2
-action=$1 uid=$2 app=$3 client=$4 digest=$5
+action=$1 uid=$2 app=$3 certificate=$4 digest=$5
 [[ $action == install || $action == remove ]] || exit 2
-[[ $uid =~ ^[1-9][0-9]*$ && $app == /*.app && $client =~ ^[0-9a-f]{40}$ && $digest =~ ^[0-9a-f]{64}$ ]] || exit 2
+[[ $uid =~ ^[1-9][0-9]*$ && $app == /*.app && $certificate =~ ^[0-9a-f]{40}$ && $digest =~ ^[0-9a-f]{64}$ ]] || exit 2
 label=local.lowverhead.collector
 job=system/$label
 tools=/Library/PrivilegedHelperTools
@@ -89,13 +89,13 @@ if [[ $action == install ]]; then
     # Never read a user-controlled source with root's access rights.
     "${as_user[@]}" /bin/cat "$app/Contents/Helpers/LowverheadCollector" > "$work/new"
     [[ $(shasum -a 256 "$work/new" | cut -d' ' -f1) == "$digest" ]] || exit 2
-    codesign --verify --strict -R="identifier \"$label\"" "$work/new" || exit 1
+    codesign --verify --strict -R="identifier \"$label\" and certificate leaf = H\"$certificate\"" "$work/new" || exit 1
     cat > "$work/new.plist" <<PLIST
 <plist version="1.0"><dict>
 <key>Label</key><string>$label</string>
 <key>ProgramArguments</key><array>
 <string>$binary</string><string>$label</string>
-<string>$client</string><string>$uid</string>
+<string>$certificate</string><string>$uid</string>
 </array>
 <key>MachServices</key><dict><key>$label</key><true/></dict>
 </dict></plist>
@@ -111,7 +111,7 @@ if [[ $action == install ]]; then
     mv -f "$work/new" "$binary"
     mv -f "$work/new.plist" "$plist"
     launchctl bootstrap system "$plist" || exit 1
-    # The unprivileged app verifies the live service hash. Roll back if it fails.
+    # The unprivileged app verifies the live service identity. Roll back if it fails.
     "${as_user[@]}" "$app/Contents/MacOS/Lowverhead" --collector-check || exit 1
 else
     rm -f "$plist" "$binary"

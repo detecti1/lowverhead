@@ -106,7 +106,7 @@ for folder in ("Stats", "Kit", "Modules"):
             raise SystemExit(f"Review app group access in {path}")
 
 # The app needs the upstream library-validation exception to load embedded
-# Ad Hoc frameworks (no Team ID). Never grant it to the collector.
+# locally signed frameworks (no Team ID). Never grant it to the collector.
 entitlements = resources / "Stats.entitlements"
 permissions = plistlib.loads(entitlements.read_bytes())
 del permissions["com.apple.security.application-groups"]
