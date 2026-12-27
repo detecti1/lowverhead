@@ -8,19 +8,40 @@ public final class MenuDisplay: NSObject {
     // A synchronous change notification during initialization can re-enter shared.
     public private(set) var asleep = MenuDisplay.allDisplaysAsleep()
     private let pending = NSHashTable<NSView>.weakObjects()
+    private var sleepCheck: DispatchWorkItem?
     var pendingCount: Int { pending.count }
 
     private override init() {
         super.init()
         let workspace = NSWorkspace.shared.notificationCenter
-        workspace.addObserver(self, selector: #selector(refresh), name: NSWorkspace.screensDidSleepNotification, object: nil)
+        workspace.addObserver(self, selector: #selector(screensDidSleep), name: NSWorkspace.screensDidSleepNotification, object: nil)
         workspace.addObserver(self, selector: #selector(wake), name: NSWorkspace.screensDidWakeNotification, object: nil)
         workspace.addObserver(self, selector: #selector(refresh), name: NSWorkspace.didWakeNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(refresh),
                                                name: NSApplication.didChangeScreenParametersNotification, object: nil)
     }
 
-    @objc private func wake() { setAsleep(false) }
+    @objc private func screensDidSleep() { confirmSleep(using: Self.allDisplaysAsleep) }
+
+    func confirmSleep(using allAsleep: @escaping () -> Bool) {
+        sleepCheck?.cancel()
+        setAsleep(allAsleep())
+        guard !asleep else { return }
+
+        // The workspace notification can precede the CoreGraphics power transition.
+        // Check once more, still requiring every online display to be asleep.
+        let check = DispatchWorkItem { [weak self] in
+            self?.sleepCheck = nil
+            self?.setAsleep(allAsleep())
+        }
+        sleepCheck = check
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: check)
+    }
+
+    @objc func wake() {
+        sleepCheck?.cancel()
+        setAsleep(false)
+    }
 
     @objc private func refresh() { setAsleep(Self.allDisplaysAsleep()) }
 

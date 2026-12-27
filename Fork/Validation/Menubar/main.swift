@@ -107,6 +107,34 @@ func capture(_ name: String, items: [WidgetWrapper], dark: Bool, fills: [SColor]
 }
 
 @MainActor
+func checkSleepTransition() {
+    let display = MenuDisplay.shared
+    let initial = display.asleep
+    defer { display.setAsleep(initial) }
+    func waitForCheck() { RunLoop.main.run(until: Date(timeIntervalSinceNow: 1.8)) }
+
+    var reads = 0
+    display.confirmSleep { reads += 1; return reads > 1 }
+    guard !display.asleep else { fail("stopped drawing before every display slept") }
+    waitForCheck()
+    guard display.asleep, reads == 2 else { fail("missed late display sleep") }
+
+    display.wake()
+    display.confirmSleep { reads += 1; return false }
+    display.wake()
+    waitForCheck()
+    guard !display.asleep, reads == 3 else { fail("wake did not cancel the sleep check") }
+
+    display.confirmSleep { reads += 1; return false }
+    display.confirmSleep { reads += 1; return false }
+    waitForCheck()
+    guard !display.asleep, reads == 6 else { fail("mixed displays or duplicate sleep notifications") }
+    display.confirmSleep { true }
+    guard display.asleep else { fail("confirmed sleep was unnecessarily delayed") }
+    print("Menu sleep transition: delayed sleep, wake cancellation, mixed displays and immediate sleep passed")
+}
+
+@MainActor
 func checkDisplaySleep(expected: Data) throws {
     let display = MenuDisplay.shared
     let initial = display.asleep
@@ -202,6 +230,7 @@ try checkPalette()
 Store.shared.set(key: "Network_speedUnit", value: SizeUnit.KB.key)
 update(restored, low: true)
 let long = try capture("long", items: restored, dark: true)
+MainActor.assumeIsolated { checkSleepTransition() }
 do { try MainActor.assumeIsolated { try checkDisplaySleep(expected: long) } }
 catch { fail("menu sleep preview: \(error)") }
 precondition(restored[3].frame.width > items[3].frame.width)
