@@ -18,7 +18,7 @@ int main(int argc, const char *argv[]) {
         SecAccessRef access = NULL;
         check(SecKeychainOpen(argv[1], &login));
         check(SecTrustedApplicationCreateFromPath("/usr/bin/codesign", &codesign));
-        check(SecAccessCreate(CFSTR("Lowverhead Local Signing"), (CFArrayRef)@[(id)codesign], &access));
+        check(SecAccessCreate(CFSTR("Lowverhead Signing"), (CFArrayRef)@[(id)codesign], &access));
         SecItemImportExportKeyParameters options = {
             .version = SEC_KEY_IMPORT_EXPORT_PARAMS_VERSION,
             .flags = kSecKeyImportOnlyOne,
