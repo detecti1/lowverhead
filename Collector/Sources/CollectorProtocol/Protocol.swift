@@ -4,10 +4,17 @@ import XPC
 
 package let collectorService = "local.lowverhead.collector"
 
-package func codeRequirement(_ hash: String) -> String? {
+package enum SigningPeer: String {
+    case app = "local.lowverhead.app"
+    case collector = "local.lowverhead.collector"
+}
+
+// Apple requirement syntax identifies a particular leaf by its certificate fingerprint.
+// The peer's identifier is fixed here, never taken from an incoming message.
+package func codeRequirement(for peer: SigningPeer, certificate hash: String) -> String? {
     guard hash.utf8.count == 40, hash.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) })
     else { return nil }
-    return "cdhash H\"\(hash)\""
+    return "identifier \"\(peer.rawValue)\" and certificate leaf = H\"\(hash)\""
 }
 
 package enum Request {

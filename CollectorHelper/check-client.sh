@@ -3,6 +3,7 @@
 set -euo pipefail
 [[ $EUID != 0 ]] || exit 2
 cd "$(dirname "$0")"
+pin=$(../Fork/Signing/identity.sh)
 work=$(mktemp -d /private/tmp/lowverhead-client.XXXXXXXX)
 domain=gui/$EUID
 label=local.lowverhead.collector.$(uuidgen)
@@ -32,42 +33,56 @@ probe=$app/Contents/MacOS/Probe
 mkdir -p "$app/Contents/"{MacOS,Resources}
 cat > "$app/Contents/Info.plist" <<PLIST
 <plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>local.lowverhead.probe</string>
+<key>CFBundleIdentifier</key><string>local.lowverhead.app</string>
 <key>CFBundleExecutable</key><string>Probe</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 </dict></plist>
 PLIST
 echo original > "$app/Contents/Resources/check"
-xcrun swiftc -I "$bin" -I "$bin/Modules" -L "$bin" -lCollectorClient Probe.swift -o "$probe"
-for file in "$app" "$work/Service"; do
-    codesign -f -s - --options runtime "$file"
-    codesign --verify --strict "$file"
-done
+build_probe() {
+    xcrun swiftc -I "$bin" -I "$bin/Modules" -L "$bin" -lCollectorClient "$@" Probe.swift -o "$probe"
+    codesign -f -s "$pin" --options runtime --timestamp=none "$app"
+    codesign --verify --strict "$app"
+}
 cdhash() {
     codesign -dvvvv "$1" 2>&1 | sed -n 's/^CDHash=//p' | grep -Ex '[0-9a-f]{40}'
 }
-client=$(cdhash "$app")
-service=$(cdhash "$work/Service")
+build_probe -Onone
+first=$(cdhash "$app")
+codesign -f -s "$pin" --options runtime --timestamp=none -i local.lowverhead.collector "$work/Service"
+codesign --verify --strict "$work/Service"
+wrong=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+# A non-root test job must reject a UID other than its own even before listening.
+result=0
+"$work/Service" "$label" "$pin" "$((EUID + 1))" || result=$?
+[[ $result == 2 ]] || exit 1
 cat > "$work/job.plist" <<PLIST
 <plist version="1.0"><dict>
 <key>Label</key><string>$label</string>
 <key>ProgramArguments</key><array>
 <string>$work/Service</string><string>$label</string>
-<string>$client</string><string>$EUID</string>
+<string>$pin</string><string>$EUID</string>
 </array>
 <key>MachServices</key><dict><key>$label</key><true/></dict>
 </dict></plist>
 PLIST
 launchctl bootstrap "$domain" "$work/job.plist"
-"$probe" "$label" "$service" scan
-"$probe" "$label" "$client" reject
+"$probe" "$label" "$pin" scan
+"$probe" "$label" "$wrong" reject
 launchctl kill SIGSTOP "$job"
-"$probe" "$label" "$service" timeout
+"$probe" "$label" "$pin" timeout
 launchctl kill SIGCONT "$job"
-"$probe" "$label" "$service" scan
+
+# Same leaf and identifier, different executable, same launchd job.
+build_probe -O
+second=$(cdhash "$app")
+[[ $second != "$first" ]] || exit 1
+"$probe" "$label" "$pin" scan
+echo "Two builds accepted by one service"
 echo changed > "$app/Contents/Resources/check"
-[[ $(cdhash "$app") == "$client" ]]
-"$probe" "$label" "$service" reject
-codesign -f -s - --options runtime,hard "$app"
-[[ $(cdhash "$app") != "$client" ]]
-"$probe" "$label" "$service" reject
+[[ $(cdhash "$app") == "$second" ]] || exit 1
+"$probe" "$label" "$pin" reject
+codesign -f -s "$pin" --options runtime --timestamp=none -i local.lowverhead.wrong "$app"
+"$probe" "$label" "$pin" reject
+codesign -f -s - --options runtime -i local.lowverhead.app "$app"
+"$probe" "$label" "$pin" reject

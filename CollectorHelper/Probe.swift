@@ -17,7 +17,7 @@ func expect(_ expected: CollectorClientError, _ operation: () throws -> Void) {
 
 let args = CommandLine.arguments
 guard args.count == 4, geteuid() != 0 else { exit(2) }
-let client = CollectorClient(service: args[1], serviceHash: args[2])
+let client = CollectorClient(service: args[1], signingCertificate: args[2])
 switch args[3] {
 case "reject":
     expect(.untrusted, client.ping)

@@ -12,13 +12,13 @@ public struct CollectorClient: Sendable {
     private let service: String
     private let requirement: String?
 
-    public init(serviceHash: String) {
-        self.init(service: collectorService, serviceHash: serviceHash)
+    public init(signingCertificate: String) {
+        self.init(service: collectorService, signingCertificate: signingCertificate)
     }
 
-    init(service: String, serviceHash: String) {
+    init(service: String, signingCertificate: String) {
         self.service = service
-        self.requirement = codeRequirement(serviceHash)
+        self.requirement = codeRequirement(for: .collector, certificate: signingCertificate)
     }
 
     public func ping() throws {

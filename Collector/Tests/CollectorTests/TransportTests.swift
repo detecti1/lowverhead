@@ -6,6 +6,19 @@ import CollectorProtocol
 @testable import LowverheadCollector
 
 final class TransportTests: XCTestCase {
+    func testCertificateRequirementsAreRoleSpecific() throws {
+        let pin = String(repeating: "a", count: 40)
+        let app = try XCTUnwrap(codeRequirement(for: .app, certificate: pin))
+        let service = try XCTUnwrap(codeRequirement(for: .collector, certificate: pin))
+        XCTAssertNotEqual(app, service)
+        XCTAssertTrue(app.contains("local.lowverhead.app"))
+        XCTAssertTrue(service.contains(collectorService))
+        XCTAssertTrue(service.contains("certificate leaf"))
+        for invalid in ["", String(pin.dropLast()), pin + "0", pin.uppercased(), pin + " or true"] {
+            XCTAssertNil(codeRequirement(for: .app, certificate: invalid))
+        }
+    }
+
     func testStrictRequestFields() {
         let token = UUID()
         guard case .cpu(token, 15)? = Request(Request.cpu(token: token, limit: 15).message),
@@ -21,7 +34,7 @@ final class TransportTests: XCTestCase {
         let badPing = Request.ping.message
         xpc_dictionary_set_string(badPing, "path", "/")
         XCTAssertNil(Request(badPing))
-        XCTAssertThrowsError(try CollectorClient(serviceHash: "invalid").ping()) {
+        XCTAssertThrowsError(try CollectorClient(signingCertificate: "invalid").ping()) {
             XCTAssertEqual($0 as? CollectorClientError, .untrusted)
         }
     }

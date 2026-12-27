@@ -11,7 +11,7 @@ enum Service {
         guard args.count == 4, !args[1].isEmpty, args[1].utf8.count < 128,
               let uid = uid_t(args[3]), uid > 0,
               geteuid() == 0 ? args[1] == collectorService : geteuid() == uid,
-              let rule = codeRequirement(args[2]),
+              let rule = codeRequirement(for: .app, certificate: args[2]),
               SecRequirementCreateWithString(rule as CFString, [], &expected) == errSecSuccess,
               let expected else { exit(2) }
 
