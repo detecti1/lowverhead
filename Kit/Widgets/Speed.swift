@@ -12,6 +12,7 @@
 import Cocoa
 
 public class SpeedWidget: WidgetWrapper {
+    private let styleOption: MenubarStyle?
     private var icon: String = "dots"
     private var valueState: Bool = true
     private var unitsState: Bool = true
@@ -90,7 +91,9 @@ public class SpeedWidget: WidgetWrapper {
     }
     
     public init(title: String, config: NSDictionary?, preview: Bool = false) {
+        self.styleOption = title == "Network" ? MenubarStyle(module: title, type: .speed) : nil
         let widgetTitle: String = title
+        if self.styleOption?.enabled == true { self.icon = "arrows" }
         if config != nil {
             if let symbols = config!["Symbols"] as? NSDictionary {
                 if let i = symbols["Input"] as? String { self.symbols.input = i }
@@ -336,8 +339,10 @@ public class SpeedWidget: WidgetWrapper {
     // MARK: - two rows
     
     private func drawTwoRows() -> CGFloat {
-        var width: CGFloat = 7
-        var x: CGFloat = 7
+        let compact = self.styleOption?.enabled == true
+        let arrow = compact && self.icon == "arrows"
+        var width: CGFloat = arrow ? 11 : 7
+        var x: CGFloat = width
         
         if self.iconAlignmentState == "right" {
             x = 0
@@ -354,12 +359,12 @@ public class SpeedWidget: WidgetWrapper {
             style.alignment = self.valueAlignment
             
             let inputStringAttributes = [
-                NSAttributedString.Key.font: NSFont.systemFont(ofSize: 9, weight: .light),
+                NSAttributedString.Key.font: compact ? MenuText.digits : NSFont.systemFont(ofSize: 9, weight: .light),
                 NSAttributedString.Key.foregroundColor: self.inputColor(self.valueColorState),
                 NSAttributedString.Key.paragraphStyle: style
             ]
             let outputStringAttributes = [
-                NSAttributedString.Key.font: NSFont.systemFont(ofSize: 9, weight: .light),
+                NSAttributedString.Key.font: compact ? MenuText.digits : NSFont.systemFont(ofSize: 9, weight: .light),
                 NSAttributedString.Key.foregroundColor: self.outputColor(self.valueColorState),
                 NSAttributedString.Key.paragraphStyle: style
             ]
@@ -375,19 +380,33 @@ public class SpeedWidget: WidgetWrapper {
                 string: Units(bytes: self.outputValue).getReadableSpeed(base: self.base, unit: self.speedUnit, omitUnits: !self.unitsState),
                 attributes: outputStringAttributes
             )
-            if self.speedUnit != NetworkSpeedUnitAuto {
+            if compact || self.speedUnit != NetworkSpeedUnitAuto {
                 rowWidth = max(rowWidth, max(input.size().width, output.size().width).rounded(.up) + (Constants.Widget.margin.x*2))
             }
             
             var rect = CGRect(x: Constants.Widget.margin.x + x, y: inputY, width: rowWidth - (Constants.Widget.margin.x*2), height: rowHeight)
-            input.draw(with: rect)
+            if compact {
+                MenuText.draw(input, x: rect.minX, width: rect.width, height: self.frame.height, top: inputY > outputY)
+            } else {
+                input.draw(with: rect)
+            }
             
             rect = CGRect(x: Constants.Widget.margin.x + x, y: outputY, width: rowWidth - (Constants.Widget.margin.x*2), height: rowHeight)
-            output.draw(with: rect)
+            if compact {
+                MenuText.draw(output, x: rect.minX, width: rect.width, height: self.frame.height, top: outputY > inputY)
+            } else {
+                output.draw(with: rect)
+            }
             
             width += rowWidth
         }
         
+        if arrow {
+            let state = self.iconColorState == "default" ? "none" : self.iconColorState
+            MenuText.arrows(x: self.iconAlignmentState == "left" ? 0 : width - 9, height: self.frame.height,
+                            uploadFirst: self.displayValueState == "oi", upload: self.outputColor(state), download: self.inputColor(state))
+            return width
+        }
         switch self.icon {
         case "dots":
             self.drawDots(width)
@@ -494,6 +513,16 @@ public class SpeedWidget: WidgetWrapper {
     public override func settings() -> NSView {
         let view = SettingsContainerView()
         
+        let pictogram = self.selectView(action: #selector(self.toggleIcon), items: SpeedPictogram, selected: self.icon)
+        self.styleOption?.addSwitch(to: view) { [weak self, weak pictogram] in
+            guard let self else { return }
+            if !Store.shared.exist(key: "\(self.title)_\(self.type.rawValue)_icon") {
+                self.icon = self.styleOption?.enabled == true ? "arrows" : "dots"
+                pictogram?.selectItem(at: pictogram?.menu?.indexOfItem(withRepresentedObject: self.icon) ?? -1)
+            }
+            self.redraw()
+        }
+
         let valueAlignment = self.selectView(
             action: #selector(self.toggleValueAlignment),
             items: Alignments,
@@ -550,11 +579,7 @@ public class SpeedWidget: WidgetWrapper {
         ]))
         
         view.addArrangedSubview(PreferencesSection([
-            PreferencesRow(localizedString("Pictogram"), component: self.selectView(
-                action: #selector(self.toggleIcon),
-                items: SpeedPictogram,
-                selected: self.icon
-            )),
+            PreferencesRow(localizedString("Pictogram"), component: pictogram),
             PreferencesRow(localizedString("Colorize"), component: iconColor),
             PreferencesRow(localizedString("Alignment"), component: iconAlignment)
         ]))
