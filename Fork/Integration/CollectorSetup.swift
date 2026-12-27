@@ -108,12 +108,36 @@ enum CollectorSetup {
              "CPU、内存、磁盘、电池、网络排行及按进程汇总的流量需要只读系统服务。macOS 会请求管理员授权。服务按需启动，仅允许当前账户使用本机证书签名的 Lowverhead，可在设置中卸载。")
     }
 
+    // Inspect local preferences before consent without constructing or starting modules.
+    private static func showSettings() {
+        let store = Store.shared
+        func state(_ key: String) -> String {
+            store.bool(key: key, defaultValue: false) ? text("On", "开") : text("Off", "关")
+        }
+        let intervals = [ModuleType.CPU, .RAM, .GPU, .sensors].map { module in
+            let name = module.stringValue
+            let seconds = store.int(key: "\(name)_updateInterval", defaultValue: ReaderIntervalDefaults.live)
+            return "\(localizedString(name))  \(seconds) s"
+        }
+        let details = [
+            text("Connectivity checks", "连通性检测") + "  " + state("Network_connectivityEnabled"),
+            text("NTP sync", "NTP 同步") + "  " + state("Clock_ntpEnabled"),
+            "", text("Refresh intervals", "刷新间隔")
+        ] + intervals
+        _ = ask(text("Current local settings", "当前本机设置"), details.joined(separator: "\n"), [text("Back", "返回")])
+    }
+
     static func prepare() -> Bool {
         let store = Store.shared
         if !store.bool(key: ready, defaultValue: false) {
             while (try? RankingService.ping()) == nil {
-                guard ask(text("Set up Lowverhead", "设置 Lowverhead"), explanation,
-                          [text("Install and verify", "安装并验证"), text("Quit", "退出")]) == 0 else { return false }
+                let choice = ask(text("Set up Lowverhead", "设置 Lowverhead"), explanation,
+                                 [text("Install and verify", "安装并验证"), text("View settings", "查看设置"), text("Quit", "退出")])
+                if choice == 1 {
+                    showSettings()
+                    continue
+                }
+                guard choice == 0 else { return false }
                 if perform("install") { break }
             }
             if let source = UserDefaults.standard.persistentDomain(forName: "eu.exelban.Stats"), !source.isEmpty,
