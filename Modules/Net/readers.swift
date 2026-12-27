@@ -1078,8 +1078,9 @@ internal class ConnectivityReader: Reader<Network_Connectivity> {
         guard self.active, Self.enabled else { return }
         if Self.connectivityMode == .http {
             if self.socket != nil { self.closeConn() }
-            guard !Self.HTTPHost.isEmpty else { return }
-            self.httpCheck()
+            let host = Self.HTTPHost
+            guard !host.isEmpty else { return }
+            self.httpCheck(host)
         } else {
             guard !Self.ICMPHost.isEmpty else {
                 if self.socket != nil {
@@ -1103,11 +1104,11 @@ internal class ConnectivityReader: Reader<Network_Connectivity> {
         }
     }
     
-    private func httpCheck() {
+    private func httpCheck(_ host: String) {
         guard !self.isPinging else { return }
         self.isPinging = true
         
-        let urlString = Self.HTTPHost.hasPrefix("http://") || Self.HTTPHost.hasPrefix("https://") ? Self.HTTPHost : "https://\(Self.HTTPHost)"
+        let urlString = host.hasPrefix("http://") || host.hasPrefix("https://") ? host : "https://\(host)"
         guard let url = URL(string: urlString) else {
             self.status = false
             self.isPinging = false
