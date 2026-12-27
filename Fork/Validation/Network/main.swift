@@ -41,6 +41,22 @@ check(Set(legacy.keys) == ["CPU_updateInterval", "Clock_ntpServer", "Network_ICM
       "Imported preferences could alter local permissions")
 let store = Store.shared
 check(!ConnectivityReader.enabled && !ClockReader.ntpEnabled)
+// Never consult real credentials or an external server in this fixture.
+let oldID = UUID()
+store.set(key: "remote_id", value: oldID.uuidString)
+store.set(key: "remote_monitoring", value: true)
+store.set(key: "remote_control", value: true)
+store.set(key: "remote_update", value: true)
+guard let local = URL(string: "https://127.0.0.1:1") else { fail("Invalid test endpoint") }
+SystemStats.host = local
+SystemStats.authHost = local
+SystemStats.brokerHost = local
+let remote = SystemStats.shared
+check(remote.id != oldID, "Activated a saved remote identity")
+remote.start()
+NotificationCenter.default.post(name: .remoteLoginSuccess, object: nil)
+check(!remote.isAuthorized && remote.plan == nil, "Accepted a remote login event")
+
 store.set(key: "Network_publicIP", value: true)
 store.set(key: "Network_publicIPRefreshInterval", value: "hour")
 store.set(key: "Network_notifications_publicIP_state", value: true)
@@ -138,4 +154,4 @@ check(!reader.active && reader.value == nil && samples.count == count)
 check(store.string(key: "Network_ICMPHost", defaultValue: "") == "127.0.0.1")
 check(store.string(key: "Network_HTTPHost", defaultValue: "") == httpHost)
 check(store.string(key: "Clock_ntpServer", defaultValue: "") == "127.0.0.1")
-print("PASS defaults, legacy options, saved state, clock reset, loopback HTTP cancellation, ICMP, stop and restart")
+print("PASS defaults, ignored remote identity, legacy options, saved state, clock reset, loopback HTTP cancellation, ICMP, stop and restart")
