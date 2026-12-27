@@ -113,8 +113,6 @@ public class Sensors: Module {
         self.notificationsView.usageCallback(value.sensors)
         
         let activeWidgets = self.menuBar.widgets.filter{ $0.isActive }
-        self.sensorsReader?.sleepMode(state: activeWidgets.contains(where: {$0.item is Label}) && activeWidgets.count == 1)
-        
         activeWidgets.forEach { (w: SWidget) in
             switch w.item {
             case let widget as Mini:
