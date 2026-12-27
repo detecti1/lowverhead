@@ -14,6 +14,7 @@ import AppKit
 import Kit
 import CoreBluetooth
 import IOBluetooth
+import IOKit.ps
 
 internal struct bleDevice {
     var name: String?
@@ -42,9 +43,9 @@ internal class DevicesReader: Reader<[BLEDevice]>, CBCentralManagerDelegate, CBP
     private let stateQueue = DispatchQueue(label: "eu.exelban.Stats.Bluetooth.DevicesReader")
     
     private var profilerCache: (ts: Date, value: ([bleDevice], [String]))? = nil
-    private var pmsetCache: (ts: Date, value: [bleDevice])? = nil
+    private var accessoryCache: (ts: Date, value: [bleDevice])? = nil
     private let profilerTTL: TimeInterval = 30
-    private let pmsetTTL: TimeInterval = 10
+    private let accessoryTTL: TimeInterval = 10
     
     static let batteryServiceUUID = CBUUID(string: "0x180F")
     static let batteryCharacteristicsUUID = CBUUID(string: "0x2A19")
@@ -112,7 +113,7 @@ internal class DevicesReader: Reader<[BLEDevice]>, CBCentralManagerDelegate, CBP
         let hid = self.HIDDevices()
         let SPB = self.profilerDevices()
         var list = self.cacheDevices()
-        let pmsetLevels = self.pmsetAccessoryLevels()
+        let accessoryLevels = self.accessoryPowerLevels()
         
         hid.forEach { v in
             if let idx = list.firstIndex(where: { $0.address == v.address }) {
@@ -223,7 +224,7 @@ internal class DevicesReader: Reader<[BLEDevice]>, CBCentralManagerDelegate, CBP
             }
             
             var matchedDevices: Set<String> = []
-            pmsetLevels.forEach { p in
+            accessoryLevels.forEach { p in
                 if let idx = DevicesReader.accessoryDeviceIndex(p, devices: self.devices, hidDevices: hid, excluding: matchedDevices) {
                     if !p.batteryLevel.isEmpty {
                         self.devices[idx].batteryLevel = p.batteryLevel
@@ -363,75 +364,67 @@ internal class DevicesReader: Reader<[BLEDevice]>, CBCentralManagerDelegate, CBP
         return list
     }
     
-    // MARK: - system_profiler
+    // MARK: - Bluetooth device and accessory snapshots
     
     private func profilerDevices() -> ([bleDevice], [String]) {
         if let cache = self.stateQueue.sync(execute: { self.profilerCache }), Date().timeIntervalSince(cache.ts) < self.profilerTTL {
             return cache.value
         }
-        let value = self.fetchProfilerDevices()
+        guard CBManager.authorization == .allowedAlways else { return ([], []) }
+        let value = DevicesReader.profilerDevices(from: DevicesReader.deviceReport())
         self.stateQueue.sync { self.profilerCache = (Date(), value) }
         return value
     }
     
-    private func pmsetAccessoryLevels() -> [bleDevice] {
-        if let cache = self.stateQueue.sync(execute: { self.pmsetCache }), Date().timeIntervalSince(cache.ts) < self.pmsetTTL {
+    private func accessoryPowerLevels() -> [bleDevice] {
+        if let cache = self.stateQueue.sync(execute: { self.accessoryCache }), Date().timeIntervalSince(cache.ts) < self.accessoryTTL {
             return cache.value
         }
-        let value = self.fetchPmsetAccessoryLevels()
-        self.stateQueue.sync { self.pmsetCache = (Date(), value) }
+        let value = DevicesReader.accessoryLevels(from: DevicesReader.powerSources())
+        self.stateQueue.sync { self.accessoryCache = (Date(), value) }
         return value
     }
     
-    private func fetchProfilerDevices() -> ([bleDevice], [String]) {
-        guard let res = process(path: "/usr/sbin/system_profiler", arguments: ["SPBluetoothDataType", "-json"], timeout: 10) else {
-            return ([], [])
+    // Use the same system reporter as SPBluetoothDataType. Its setter writes the
+    // exported keys, including device_not_connected instead of the raw device_paired.
+    static func deviceReport() -> [String: Any] {
+        let selector = NSSelectorFromString("setBluetoothDevicesDicts:")
+        if let reporterType = Bundle(path: "/System/Library/SystemProfiler/SPBluetoothReporter.spreporter")?.principalClass as? NSObject.Type,
+           reporterType.instancesRespond(to: selector) {
+            let report = NSMutableDictionary()
+            _ = reporterType.init().perform(selector, with: report)
+            return report as? [String: Any] ?? [:]
         }
-        
-        var list: [bleDevice] = []
-        var notConnected: [String] = []
-        do {
-            if let json = try JSONSerialization.jsonObject(with: Data(res.utf8), options: []) as? [String: Any] {
-                guard let arr = json["SPBluetoothDataType"] as? [[String: Any]], let data = arr.first else {
-                    return (list, notConnected)
-                }
-                
-                if let rawList = data["device_connected"] as? [[String: [String: Any]]], let devices = rawList.first {
-                    for obj in devices {
-                        var batteryLevel: [KeyValue_t] = []
-                        
-                        for key in ["device_batteryLevelCase", "device_batteryLevelLeft", "device_batteryLevelRight", "Left Battery Level", "Right Battery Level", "device_batteryLevelMain"] {
-                            if let pair = obj.value.first(where: { $0.key == key }) {
-                                batteryLevel.append(KeyValue_t(key: key, value: (pair.value as? String)?.replacingOccurrences(of: "%", with: "") ?? "-1"))
-                            }
-                        }
-                        
-                        let address = obj.value["device_address"] as? String ?? ""
-                        list.append(bleDevice(
-                            name: obj.key,
-                            address: address.replacingOccurrences(of: ":", with: "-").lowercased(),
-                            batteryLevel: batteryLevel
-                        ))
-                    }
-                }
-                if let rawList = data["device_not_connected"] as? [[String: [String: String]]] {
-                    for device in rawList {
-                        for d in device.values {
-                            if let addr = d["device_address"] {
-                                notConnected.append(addr.replacingOccurrences(of: ":", with: "-").lowercased())
-                            }
-                        }
-                    }
-                }
-            }
-        } catch let err as NSError {
-            error("error to parse system_profiler SPBluetoothDataType: \(err.localizedDescription)")
-            return (list, notConnected)
-        }
-        
-        return (list, notConnected)
+
+        // The reporter is a private plug-in. Only use the CLI on systems without
+        // that interface. An empty native report is a valid snapshot.
+        guard let result = process(path: "/usr/sbin/system_profiler", arguments: ["SPBluetoothDataType", "-json"], timeout: 10),
+              let json = try? JSONSerialization.jsonObject(with: Data(result.utf8)) as? [String: Any],
+              let reports = json["SPBluetoothDataType"] as? [[String: Any]] else { return [:] }
+        return reports.first ?? [:]
     }
-    
+
+    static func profilerDevices(from report: [String: Any]) -> ([bleDevice], [String]) {
+        typealias Rows = [[String: [String: Any]]]
+        let keys = ["device_batteryLevelCase", "device_batteryLevelLeft", "device_batteryLevelRight",
+                    "Left Battery Level", "Right Battery Level", "device_batteryLevelMain"]
+        var list: [bleDevice] = []
+        for row in report["device_connected"] as? Rows ?? [] {
+            for (name, fields) in row {
+                guard let address = fields["device_address"] as? String else { continue }
+                let levels = keys.compactMap { key -> KeyValue_t? in
+                    guard let value = fields[key] as? String else { return nil }
+                    return KeyValue_t(key: key, value: value.replacingOccurrences(of: "%", with: ""))
+                }
+                list.append(bleDevice(name: name, address: address.replacingOccurrences(of: ":", with: "-").lowercased(), batteryLevel: levels))
+            }
+        }
+        let disconnected = (report["device_not_connected"] as? Rows ?? []).flatMap { row in
+            row.values.compactMap { ($0["device_address"] as? String)?.replacingOccurrences(of: ":", with: "-").lowercased() }
+        }
+        return (list, disconnected)
+    }
+
     // MARK: - CBCentralManager
     
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
@@ -496,22 +489,28 @@ internal class DevicesReader: Reader<[BLEDevice]>, CBCentralManagerDelegate, CBP
         }
     }
     
-    // MARK: - PMSET data
-    private func fetchPmsetAccessoryLevels() -> [bleDevice] {
-        guard let res = process(path: "/usr/bin/pmset", arguments: ["-g", "accps", "-xml"], timeout: 10) else { return [] }
-        
-        let plists = res.components(separatedBy: "<?xml")
-            .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-            .compactMap { chunk -> [String: Any]? in
-                let xml = "<?xml" + chunk
-                guard let data = xml.data(using: .utf8),
-                      let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else {
-                    return nil
-                }
-                return plist
-            }
-            
-        struct PmsetEntry {
+    // MARK: - Accessory power sources
+
+    // IOPSCopyPowerSourcesInfo excludes accessories. Resolve the private typed
+    // variant at runtime so a missing symbol cannot prevent the app from loading.
+    static func powerSources() -> [[String: Any]] {
+        typealias CopyByType = @convention(c) (CInt) -> Unmanaged<CFTypeRef>?
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "IOPSCopyPowerSourcesByType") else {
+            error("IOPSCopyPowerSourcesByType is unavailable")
+            return []
+        }
+        let copyByType = unsafeBitCast(symbol, to: CopyByType.self)
+        let allSources: CInt = 0 // kIOPSSourceAll, as used by pmset -g accps
+        guard let info = copyByType(allSources)?.takeRetainedValue(),
+              let sources = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef] else {
+            error("Unable to read accessory power sources")
+            return []
+        }
+        return sources.compactMap { IOPSGetPowerSourceDescription(info, $0)?.takeUnretainedValue() as? [String: Any] }
+    }
+
+    static func accessoryLevels(from plists: [[String: Any]]) -> [bleDevice] {
+        struct AccessoryEntry {
             let name: String
             let capacity: Int
             let accessoryIdentifier: String
@@ -524,7 +523,7 @@ internal class DevicesReader: Reader<[BLEDevice]>, CBCentralManagerDelegate, CBP
             let combinedParts: [[String: Any]]?
         }
         
-        var entries: [PmsetEntry] = []
+        var entries: [AccessoryEntry] = []
         for dict in plists {
             guard let name = dict["Name"] as? String,
                   let capacity = dict["Current Capacity"] as? Int,
@@ -539,7 +538,7 @@ internal class DevicesReader: Reader<[BLEDevice]>, CBCentralManagerDelegate, CBP
                 isCharging = false
             }
             
-            entries.append(PmsetEntry(
+            entries.append(AccessoryEntry(
                 name: name,
                 capacity: capacity,
                 accessoryIdentifier: accessoryId,
@@ -553,8 +552,8 @@ internal class DevicesReader: Reader<[BLEDevice]>, CBCentralManagerDelegate, CBP
             ))
         }
         
-        var grouped: [String: [PmsetEntry]] = [:]
-        var standalone: [PmsetEntry] = []
+        var grouped: [String: [AccessoryEntry]] = [:]
+        var standalone: [AccessoryEntry] = []
         for entry in entries {
             if let groupId = entry.groupIdentifier {
                 grouped[groupId, default: []].append(entry)
