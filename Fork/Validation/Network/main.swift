@@ -120,6 +120,26 @@ store.set(key: "Network_reader", value: "process")
 usage.read()
 check(usage.usage.processBandwidthUnavailable == true && usage.usage.total.download == 34)
 check(usage.usage.historyValues.isEmpty, "Missing process data entered history as zero")
+final class ProcessTrafficFixture: UsageReader {
+    var counters: Bandwidth?
+    override func readProcessBandwidth() -> Bandwidth? { counters }
+}
+let traffic = ProcessTrafficFixture(.network)
+traffic.counters = Bandwidth(upload: 10, download: 20)
+traffic.read()
+check(traffic.usage.historyValues.isEmpty, "First snapshot has no delta")
+traffic.read()
+check(traffic.usage.historyValues == ["upload": 0, "download": 0])
+traffic.counters = nil
+traffic.read()
+check(traffic.usage.historyValues.isEmpty)
+traffic.counters = Bandwidth(upload: 100, download: 200)
+traffic.read()
+check(traffic.usage.historyValues.isEmpty, "Recovery crossed a gap")
+traffic.counters = Bandwidth(upload: 103, download: 205)
+traffic.read()
+check(traffic.usage.historyValues == ["upload": 3, "download": 5])
+traffic.terminate()
 store.set(key: "Network_reader", value: "interface")
 usage.read()
 check(usage.usage.processBandwidthUnavailable == nil && usage.usage.bandwidth.download == 0)

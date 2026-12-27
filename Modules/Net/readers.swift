@@ -327,8 +327,8 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
                 if delta.upload > maxDelta { delta.upload = 0 }
                 if delta.download > maxDelta { delta.download = 0 }
             }
-            // The first successful snapshot after an outage only restores the baseline.
-            let missing = current == nil || (self._usage.processBandwidthUnavailable == true && self.previousCounters == nil)
+            // A new source or the first snapshot after an outage only establishes a baseline.
+            let missing = sourceChanged || self.previousCounters == nil || current == nil
             self.previousCounters = current
             self._usage.total.upload += delta.upload
             self._usage.total.download += delta.download
@@ -416,7 +416,7 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
         return nil
     }
     
-    private func readProcessBandwidth() -> Bandwidth? {
+    func readProcessBandwidth() -> Bandwidth? {
         #if STATS_UPSTREAM
         guard let output = nettop() else { return nil }
         
