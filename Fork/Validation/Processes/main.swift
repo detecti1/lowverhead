@@ -190,4 +190,18 @@ let actual = grouped(native.map { ($0.key, $0.value) }, owners: owners)
 let missing = Set(reference.filter { native[$0.pid] == nil }.compactMap { owners[$0.pid] })
 let incomplete = expected.prefix(8).filter { missing.contains($0.pid) }.count
 print("combined_MiB headMissingMembers=\(incomplete)", compare(expected, actual))
+// Isolate value differences from membership changes on the common PID set.
+// Do not treat this diagnostic subset as an alternative ranking.
+let head = Set(expected.prefix(8).map(\.pid))
+let members = reference.filter { head.contains(owners[$0.pid] ?? $0.pid) }
+let shared = members.filter { native[$0.pid] != nil }
+let expectedSubset = grouped(shared, owners: owners)
+let nativeSubset = grouped(shared.compactMap { row -> Row? in
+    native[row.pid].map { (row.pid, $0) }
+}, owners: owners)
+let differences = expectedSubset.compactMap { pid, value in nativeSubset[pid].map { abs($0 - value) } }
+if !differences.isEmpty {
+    print("commonMembers=\(shared.count)/\(members.count) commonGroups=\(differences.count)/\(head.count)",
+          "groupMAE_MiB=\(rounded(differences.reduce(0, +) / Double(differences.count)))")
+}
 #endif
