@@ -573,7 +573,7 @@ public class AverageLoadReader: Reader<CPU_AverageLoad> {
     
     public override func setup() {
         self.popup = false
-        self.setInterval(15)
+        self.setInterval(ReaderIntervalDefaults.loadAverage)
     }
     
     public override func read() {

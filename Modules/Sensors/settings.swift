@@ -13,7 +13,7 @@ import Cocoa
 import Kit
 
 internal class Settings: NSStackView, Settings_v {
-    private var updateIntervalValue: Int = 3
+    private var updateIntervalValue = ReaderIntervalDefaults.live
     private var hidState: Bool
     private var unknownSensorsState: Bool = false
     private var fanValueState: FanValue = .percentage

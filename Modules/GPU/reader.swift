@@ -339,7 +339,7 @@ public class ProcessReader: Reader<[TopProcess]> {
     public override func setup() {
         self.popup = true
         self.preview = true
-        self.setInterval(Store.shared.int(key: "\(self.title)_updateTopInterval", defaultValue: 1))
+        self.setInterval(Store.shared.int(key: "\(self.title)_updateTopInterval", defaultValue: ReaderIntervalDefaults.live))
     }
     
     public override func start() {

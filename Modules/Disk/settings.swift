@@ -35,8 +35,8 @@ internal class Settings: NSStackView, Settings_v, NSTextFieldDelegate {
     private let title: String
     
     private var removableState: Bool = false
-    private var updateIntervalValue: Int = 10
-    private var updateSMARTIntervalValue: Int = 30
+    private var updateIntervalValue = ReaderIntervalDefaults.diskCapacity
+    private var updateSMARTIntervalValue = ReaderIntervalDefaults.diskSMART
     private var numberOfProcesses: Int = 5
     private var baseValue: String = "byte"
     private var speedUnitValue: String = NetworkSpeedUnitAuto

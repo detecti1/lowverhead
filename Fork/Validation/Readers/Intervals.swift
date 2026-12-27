@@ -1,0 +1,80 @@
+import AppKit
+import Kit
+@testable import StatsCPU
+@testable import StatsGPU
+@testable import StatsRAM
+@testable import StatsDisk
+@testable import StatsNet
+@testable import StatsBattery
+@testable import StatsSensors
+@testable import StatsClock
+
+// Inspect the selected menu items without opening windows or starting any readers.
+private func selections(_ view: NSView) -> [String] {
+    if let menu = view as? NSPopUpButton,
+       menu.itemArray.compactMap({ $0.representedObject as? String }) == ReaderUpdateIntervals.map({ $0.key }) {
+        return [menu.selectedItem?.representedObject as? String ?? "missing"]
+    }
+    return view.subviews.flatMap(selections)
+}
+
+func checkIntervals() {
+    _ = NSApplication.shared
+    var errors = [String]()
+    func check(_ label: String, _ actual: [String], _ expected: [Int]) {
+        if actual != expected.map(String.init) {
+            errors.append("\(label) selected \(actual), expected \(expected)")
+        }
+    }
+    func panel(_ module: ModuleType, _ view: NSStackView & Settings_v, _ expected: [Int]) {
+        view.load(widgets: [])
+        check(module.stringValue + " settings", selections(view), expected)
+    }
+    func reader<T>(_ module: ModuleType, _ reader: Reader<T>, _ seconds: Int) {
+        reader.initStoreValues(title: module.stringValue)
+        if reader.interval != Double(seconds) {
+            errors.append("\(module.stringValue).\(reader.name) interval \(reader.interval ?? -1), expected \(seconds)")
+        }
+        reader.terminate()
+    }
+
+    for imported in [false, true] {
+        if imported {
+            Store.shared.copyStatsPreferences([
+                "CPU_updateInterval": 3, "CPU_updateTopInterval": 5,
+                "RAM_updateInterval": 2, "RAM_updateTopInterval": 3,
+                "GPU_updateInterval": 5, "GPU_updateTopInterval": 2,
+                "Sensors_updateInterval": 3, "Disk_updateInterval": 15,
+                "Disk_updateSMARTInterval": 60, "Network_updateICMPInterval": 30
+            ])
+        }
+        panel(.CPU, StatsCPU.Settings(.CPU), imported ? [3, 5] : [1, 1])
+        panel(.RAM, StatsRAM.Settings(.RAM), imported ? [2, 3] : [1, 1])
+        panel(.GPU, StatsGPU.Settings(.GPU), imported ? [5, 2] : [1, 1])
+        panel(.sensors, StatsSensors.Settings(.sensors), [imported ? 3 : 1])
+        panel(.disk, StatsDisk.Settings(.disk), imported ? [15, 60] : [10, 30])
+        panel(.network, StatsNet.Settings(.network), [imported ? 30 : 1])
+
+        reader(.CPU, StatsCPU.LoadReader(.CPU), imported ? 3 : 1)
+        reader(.CPU, StatsCPU.ProcessReader(.CPU), imported ? 5 : 1)
+        reader(.CPU, StatsCPU.AverageLoadReader(.CPU), 15)
+        reader(.RAM, StatsRAM.UsageReader(.RAM), imported ? 2 : 1)
+        reader(.RAM, StatsRAM.ProcessReader(.RAM), imported ? 3 : 1)
+        reader(.GPU, StatsGPU.InfoReader(.GPU), imported ? 5 : 1)
+        reader(.GPU, StatsGPU.ProcessReader(.GPU), imported ? 2 : 1)
+        reader(.sensors, StatsSensors.SensorsReader(), imported ? 3 : 1)
+        reader(.disk, StatsDisk.CapacityReader(.disk), imported ? 15 : 10)
+        reader(.disk, StatsDisk.ActivityReader(.disk), 1)
+        reader(.disk, StatsDisk.ProcessReader(.disk), 1)
+        reader(.disk, StatsDisk.SMARTReader(.disk), imported ? 60 : 30)
+        reader(.network, StatsNet.UsageReader(.network), 1)
+        reader(.network, StatsNet.ConnectivityReader(.network), imported ? 30 : 1)
+        reader(.clock, StatsClock.ClockReader(.clock), 1)
+        reader(.battery, StatsBattery.UsageReader(.battery), 5)
+    }
+    if !errors.isEmpty {
+        fputs(errors.joined(separator: "\n") + "\n", stderr)
+        exit(1)
+    }
+    print("Passed fresh and imported intervals for 6 settings panels and 16 readers")
+}

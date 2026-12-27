@@ -50,6 +50,10 @@ internal class CapacityReader: Reader<Disks> {
     private let list = Disks()
     
     private var purgableSpace: [URL: (Date, Int64)] = [:]
+
+    override func setup() {
+        self.defaultInterval = ReaderIntervalDefaults.diskCapacity
+    }
     
     public override func read() {
         self.readLock.lock()
@@ -176,7 +180,7 @@ internal class ActivityReader: Reader<Disks> {
     private var samples: [UInt64: (read: UInt64?, write: UInt64?, time: UInt64)] = [:]
     
     override func setup() {
-        self.setInterval(1)
+        self.setInterval(ReaderIntervalDefaults.live)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(self.reset), name: NSWorkspace.didWakeNotification, object: nil)
     }
     
@@ -531,7 +535,7 @@ internal class SMARTReader: Reader<Disks> {
     private var smartEnableAttempted: Set<String> = []
     
     override func setup() {
-        self.setInterval(Store.shared.int(key: "\(ModuleType.disk.stringValue)_updateSMARTInterval", defaultValue: 30))
+        self.setInterval(Store.shared.int(key: "\(ModuleType.disk.stringValue)_updateSMARTInterval", defaultValue: ReaderIntervalDefaults.diskSMART))
     }
     
     public override func read() {

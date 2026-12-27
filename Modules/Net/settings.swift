@@ -63,7 +63,7 @@ internal class Settings: NSStackView, Settings_v, NSTextFieldDelegate {
     private var widgetActivationThresholdSize: SizeUnit = .MB
     private var connectivityICMPHost: String = "1.1.1.1"
     private var connectivityHTTPHost: String = "https://captive.apple.com"
-    private var updateConnectivityIntervalValue: Int = 1
+    private var updateConnectivityIntervalValue = ReaderIntervalDefaults.connectivity
     private var connectivityMode: ConnectivityReader.ConnectivityMode = .http
     private var baseValue: String = "byte"
     private var speedUnitValue: String = NetworkSpeedUnitAuto

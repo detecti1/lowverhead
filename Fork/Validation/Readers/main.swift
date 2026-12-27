@@ -55,6 +55,10 @@ func measure<T>(_ label: String, _ reader: Reader<T>) {
 }
 
 #if LOWVERHEAD_RANKINGS
+if CommandLine.arguments.dropFirst().first == "intervals" {
+    checkIntervals()
+    exit(0)
+}
 if CommandLine.arguments.dropFirst().first == "rankings" {
     checkRankings()
     exit(0)

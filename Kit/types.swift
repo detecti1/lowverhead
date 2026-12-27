@@ -177,6 +177,16 @@ public let ShortLong: [KeyValue_t] = [
     KeyValue_t(key: "long", value: "Long")
 ]
 
+/// Polling intervals in seconds when there is no saved preference.
+public enum ReaderIntervalDefaults {
+    public static let live = 1
+    public static let diskCapacity = 10
+    public static let diskSMART = 30
+    public static let batteryStatus = 5
+    public static let loadAverage = 15
+    public static let connectivity = 1
+}
+
 public let ReaderUpdateIntervals: [KeyValue_t] = [
     KeyValue_t(key: "1", value: "1 sec"),
     KeyValue_t(key: "2", value: "2 sec"),

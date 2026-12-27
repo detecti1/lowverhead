@@ -22,7 +22,7 @@ internal class UsageReader: Reader<Battery_Usage> {
     private let readLock = NSLock()
     
     public override func setup() {
-        self.defaultInterval = 5
+        self.defaultInterval = ReaderIntervalDefaults.batteryStatus
     }
     
     deinit {

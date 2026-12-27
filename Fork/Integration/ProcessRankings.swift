@@ -93,7 +93,9 @@ open class NativeProcessReader<Row: Codable>: Reader<[Row]> {
         super.init(module, popup: true, preview: true)
         value = nil
         callbackHandler = callback
-        setInterval(module == .disk ? 1 : max(1, Store.shared.int(key: "\(module.stringValue)_updateTopInterval", defaultValue: 1)))
+        let interval = module == .disk ? ReaderIntervalDefaults.live :
+            Store.shared.int(key: "\(module.stringValue)_updateTopInterval", defaultValue: ReaderIntervalDefaults.live)
+        setInterval(max(1, interval))
     }
 
     private func invalidate() {

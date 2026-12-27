@@ -2,8 +2,8 @@
 set -euo pipefail
 out=$(cd "${1:?Pass the Output directory of build.sh HEAD test}" && pwd -P)
 case ${2:-single} in
-  single|cycle|alignment|staggered|rankings|resident) ;;
-  *) echo "Usage: $0 build-output [single|cycle|alignment|staggered|rankings|resident]" >&2; exit 2 ;;
+  single|cycle|alignment|staggered|rankings|resident|intervals) ;;
+  *) echo "Usage: $0 build-output [single|cycle|alignment|staggered|rankings|resident|intervals]" >&2; exit 2 ;;
 esac
 products="$out/DerivedData/Build/Products/Release"
 cd "$(dirname "$0")"
@@ -18,8 +18,8 @@ plutil -insert CFBundleExecutable -string ReaderProbe "$bundle/Info.plist"
 plutil -insert LSUIElement -bool true "$bundle/Info.plist"
 aliases=()
 if [[ -f $out/source/Fork/Integration/ProcessRankings.swift ]]; then
-  aliases+=(-DLOWVERHEAD_RANKINGS Rankings.swift)
-elif [[ ${2:-single} == rankings ]]; then
+  aliases+=(-DLOWVERHEAD_RANKINGS Rankings.swift Intervals.swift)
+elif [[ ${2:-single} == rankings || ${2:-single} == intervals ]]; then
   echo 'This check requires a Lowverhead integration build' >&2
   exit 2
 fi
