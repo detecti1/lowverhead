@@ -183,8 +183,12 @@ open class Reader<T: Codable>: NSObject, ReaderInternal_p {
                 }
             } else if !self.initlizalized {
                 self.startNormalRepeater()
-                DispatchQueue.global(qos: .background).async { self.read() }
-                self.repeatTask?.start()
+                if self.alignPeriod, let task = self.repeatTask {
+                    task.start(immediate: true)
+                } else {
+                    DispatchQueue.global(qos: .background).async { self.read() }
+                    self.repeatTask?.start()
+                }
                 self.initlizalized = true
             } else {
                 self.repeatTask?.start()
@@ -242,6 +246,13 @@ open class Reader<T: Codable>: NSObject, ReaderInternal_p {
         return baseDelay + safety
     }
     
+    // Only the four resident readers measured together. Clock keeps its
+    // wall-clock offset and delayed first read in startAlignedRepeater().
+    private var alignPeriod: Bool {
+        !self.popup && !self.preview &&
+        (self.module == .sensors || (self.history && [.CPU, .RAM, .GPU].contains(self.module)))
+    }
+
     private func startNormalRepeater() {
         guard let interval = self.interval, self.repeatTask == nil else { return }
         
@@ -249,7 +260,7 @@ open class Reader<T: Codable>: NSObject, ReaderInternal_p {
             debug("Set up update interval: \(Int(interval)) sec", log: self.log)
         }
         
-        self.repeatTask = Repeater(seconds: Int(interval)) { [weak self] in
+        self.repeatTask = Repeater(seconds: Int(interval), alignPeriod: self.alignPeriod) { [weak self] in
             self?.read()
         }
     }

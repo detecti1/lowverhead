@@ -17,12 +17,16 @@ private enum RepeaterState {
 }
 
 internal class Repeater {
-    private var callback: (() -> Void)
+    private let callback: () -> Void
+    private let alignPeriod: Bool
     private var state: RepeaterState = .paused
     
-    private var timer: DispatchSourceTimer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "eu.exelban.Stats.Repeater", qos: .default))
+    private let queue = DispatchQueue(label: "eu.exelban.Stats.Repeater", qos: .default)
+    private let timer: DispatchSourceTimer
     
-    internal init(seconds: Int, callback: @escaping (() -> Void)) {
+    internal init(seconds: Int, alignPeriod: Bool = false, callback: @escaping () -> Void) {
+        self.timer = DispatchSource.makeTimerSource(queue: self.queue)
+        self.alignPeriod = alignPeriod
         self.callback = callback
         self.setupTimer(seconds)
     }
@@ -37,8 +41,11 @@ internal class Repeater {
     }
     
     private func setupTimer(_ interval: Int) {
+        let now = DispatchTime.now()
+        let uptime = Double(now.uptimeNanoseconds) / 1e9
+        let phase = alignPeriod && interval > 0 ? uptime.truncatingRemainder(dividingBy: Double(interval)) : 0
         self.timer.schedule(
-            deadline: DispatchTime.now() + Double(interval),
+            deadline: now + (Double(interval) - phase),
             repeating: .seconds(interval),
             leeway: .milliseconds(200)
         )
@@ -47,9 +54,13 @@ internal class Repeater {
         }
     }
     
-    internal func start() {
+    internal func start(immediate: Bool = false) {
         guard self.state == .paused else { return }
-        
+        // A period boundary can be imminent. Serialize the initial sample
+        // with the timer so it cannot race the next sample on the same reader.
+        if immediate {
+            self.queue.async { [callback] in callback() }
+        }
         self.timer.resume()
         self.state = .running
     }
@@ -69,8 +80,8 @@ internal class Repeater {
         self.setupTimer(seconds)
         
         if restart {
-            self.callback()
-            self.start()
+            if !self.alignPeriod { self.callback() }
+            self.start(immediate: self.alignPeriod)
         }
     }
 }
