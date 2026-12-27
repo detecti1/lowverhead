@@ -179,6 +179,7 @@ internal class LoadReader: Reader<CPU_Load> {
     }
 }
 
+#if STATS_UPSTREAM
 public class ProcessReader: Reader<[TopProcess]> {
     private let title: String = "CPU"
     
@@ -228,6 +229,9 @@ public class ProcessReader: Reader<[TopProcess]> {
         self.callback(processes)
     }
 }
+#else
+public class ProcessReader: TopProcessReader {}
+#endif
 
 public class TemperatureReader: Reader<Double> {
     var list: [String] = []

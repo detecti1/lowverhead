@@ -369,6 +369,7 @@ internal class Preview: PreviewWrapper {
     }
     
     private func renderProcesses(_ list: [TopProcess]) {
+        self.processes?.showRankingStatus(.CPU)
         guard (self.window?.isVisible ?? false) || !self.initializedProcesses, let view = self.processes else { return }
         
         for i in 0..<view.count {
