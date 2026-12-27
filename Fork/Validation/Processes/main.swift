@@ -139,6 +139,13 @@ func compare(_ baseline: [Row], _ candidate: [pid_t: Double], limit: Int = 8) ->
     return "\(coverage) \(ranks) headMAE=\(headMAE) p95Abs=\(rounded(p95)) maxAbs=\(rounded(maxError))"
 }
 
+// Compare both sources using a single mapping, as in RAM.ProcessReader.
+func grouped(_ rows: [Row], owners: [pid_t: pid_t]) -> [pid_t: Double] {
+    var totals = [pid_t: Double]()
+    for row in rows { totals[owners[row.pid] ?? row.pid, default: 0] += row.value }
+    return totals
+}
+
 #if TEST
 let old = Sample(start: 1, timestamp: 10, cpuTicks: 10, footprint: 0)
 precondition(Sample(start: 1, timestamp: 20, cpuTicks: 25, footprint: 0).cpuPercent(since: old) == 150)
@@ -147,6 +154,7 @@ precondition(Sample(start: 1, timestamp: 20, cpuTicks: 5, footprint: 0).cpuPerce
 precondition(parse(" 42* 12M+ ")?.value == 12 * 1048576)
 precondition(parse("0 123B-")?.value == 123)
 precondition(parse("42x 2M") == nil && parse("42*1 2M") == nil && parse("-1 3.2") == nil)
+precondition(grouped([(1, 1), (2, 3), (3, 5)], owners: [2: 1]) == [1: 4, 3: 5])
 let result = compare([(1, 10), (2, 6), (3, 4)], [2: 7, 3: 4], limit: 2)
 precondition(result == "matched=2/3 candidate=2 headReadable=1/2 overlap=1 sameRank=0 headMAE=1.000 p95Abs=1.000 maxAbs=1.000")
 print("PASS")
@@ -163,5 +171,23 @@ print("cpu_pp", compare(ps, cpu))
 let top = baseline("/usr/bin/top", ["-l", "1", "-o", "mem", "-stats", "pid,mem"])
 let last = Scan()
 let mib = 1048576.0
-print("footprint_MiB", compare(top.map { ($0.pid, $0.value / mib) }, last.samples.mapValues { Double($0.footprint) / mib }))
+let reference: [Row] = top.map { ($0.pid, $0.value / mib) }
+let native = last.samples.mapValues { Double($0.footprint) / mib }
+print("footprint_MiB", compare(reference, native))
+
+guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -1), "responsibility_get_pid_responsible_for_pid")
+else { fail("Cannot validate RAM groups without responsible PID lookup") }
+let responsible = unsafeBitCast(symbol, to: (@convention(c) (pid_t) -> pid_t).self)
+var owners = [pid_t: pid_t]()
+for pid in Set(reference.map(\.pid)).union(native.keys) {
+    let owner = responsible(pid)
+    owners[pid] = owner == -1 ? pid : owner
+}
+let expected: [Row] = grouped(reference, owners: owners).map { ($0.key, $0.value) }.sorted {
+    $0.value == $1.value ? $0.pid < $1.pid : $0.value > $1.value
+}
+let actual = grouped(native.map { ($0.key, $0.value) }, owners: owners)
+let missing = Set(reference.filter { native[$0.pid] == nil }.compactMap { owners[$0.pid] })
+let incomplete = expected.prefix(8).filter { missing.contains($0.pid) }.count
+print("combined_MiB headMissingMembers=\(incomplete)", compare(expected, actual))
 #endif
