@@ -89,6 +89,7 @@ step smc make test-smc
 step collector swift test --package-path Collector -c release
 step xctest_and_preview xctest_and_preview
 step network Fork/Validation/Network/run.sh "$out"/tmp/lowverhead-build.*/DerivedData/Build/Products/Release
+step rankings Fork/Validation/Readers/run.sh "$out"/tmp/lowverhead-build.* rankings
 step unsigned_build unsigned_build
 step product python3 Fork/Validation/product.py "$out/unsigned/product"
 

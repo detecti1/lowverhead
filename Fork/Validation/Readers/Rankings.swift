@@ -36,11 +36,15 @@ private func check<Row: Codable>(_ reader: NativeProcessReader<Row>, _ kind: Mod
 
     let entered = DispatchSemaphore(value: 0)
     let release = DispatchSemaphore(value: 0)
+    let tokenLock = NSLock()
     var tokens = [UUID]()
     reader.fetch = { module, token, limit, combined in
         require(module == kind && limit == (kind == .disk ? 5 : 8) && combined == (kind == .RAM), "settings")
-        tokens.append(token)
-        if tokens.count == 1 {
+        let first = tokenLock.withLock {
+            tokens.append(token)
+            return tokens.count == 1
+        }
+        if first {
             entered.signal()
             require(release.wait(timeout: .now() + 2) == .success, "delayed reply was never released")
         }
@@ -48,6 +52,8 @@ private func check<Row: Codable>(_ reader: NativeProcessReader<Row>, _ kind: Mod
     }
     reader.read()
     require(entered.wait(timeout: .now() + 1) == .success, "scan did not start")
+    // A timer tick or another consumer must not submit a second pending scan.
+    DispatchQueue.concurrentPerform(iterations: 16) { _ in reader.read() }
     reader.pause()
     callbacks.removeAll()
     release.signal()
@@ -55,12 +61,25 @@ private func check<Row: Codable>(_ reader: NativeProcessReader<Row>, _ kind: Mod
     require(callbacks.isEmpty && reader.value == nil, "late callback after pause")
     reader.start()
     waitUntil({ !callbacks.isEmpty }, "missing resume callback")
-    require(tokens.count == 2 && tokens[0] != tokens[1], "baseline not reset")
+    require(tokenLock.withLock { tokens.count == 2 && tokens[0] != tokens[1] }, "duplicate scan or baseline not reset")
     require(callbacks.count == 1 && callbacks[0].count == 1 && matches(callbacks[0][0]), "model conversion")
     require(RankingService.header(kind) == localizedString("Process"), "error not cleared")
+
+    // Lose the service while valid rows are on screen, then recover in the same session.
+    let sample = reader.fetch
+    reader.fetch = { _, _, _, _ in throw CocoaError(.xpcConnectionInterrupted) }
+    reader.read()
+    waitUntil({ callbacks.count >= 2 }, "lost connection produced no callback")
+    require(callbacks.count == 2 && callbacks[1].isEmpty && reader.value?.isEmpty == true, "stale ranking during outage")
+    require(RankingService.header(kind) != localizedString("Process"), "outage hidden")
+    reader.fetch = sample
+    reader.read()
+    waitUntil({ callbacks.count >= 3 }, "missing recovery callback")
+    require(callbacks.count == 3 && callbacks[2].count == 1 && matches(callbacks[2][0]), "recovery data")
+    require(RankingService.header(kind) == localizedString("Process"), "outage status remained after recovery")
     reader.stop()
     require(reader.value == nil && callbacks.last?.isEmpty == true, "stale data after stop")
-    print(kind.stringValue, "passed hidden, unavailable, delayed reply, pause, resume and stop")
+    print(kind.stringValue, "passed hidden, rejected, concurrent, delayed, pause, resume, reconnect and stop")
 }
 
 func checkRankings() {
