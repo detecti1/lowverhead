@@ -12,6 +12,7 @@
 import Cocoa
 
 public class BarChart: WidgetWrapper {
+    private let styleOption: MenubarStyle?
     private var labelState: Bool = false
     private var boxState: Bool = true
     private var frameState: Bool = false
@@ -61,6 +62,7 @@ public class BarChart: WidgetWrapper {
             }
         }
         
+        self.styleOption = title == "CPU" ? MenubarStyle(module: title, type: .barChart) : nil
         super.init(.barChart, title: widgetTitle, frame: CGRect(
             x: Constants.Widget.margin.x,
             y: Constants.Widget.margin.y,
@@ -78,7 +80,9 @@ public class BarChart: WidgetWrapper {
         }
         
         if preview {
-            if self._value.isEmpty {
+            if self.styleOption?.enabled == true {
+                self._value = [[ColorValue(0.68)], [ColorValue(0.32)]]
+            } else if self._value.isEmpty {
                 self._value = [[ColorValue(0.72)], [ColorValue(0.38)]]
             }
             self.setFrameSize(NSSize(width: 36, height: self.frame.size.height))
@@ -160,6 +164,13 @@ public class BarChart: WidgetWrapper {
             x = letterWidth + Constants.Widget.spacing
         }
         
+        if self.styleOption?.enabled == true {
+            let margin = Constants.Widget.margin.x
+            let frame = NSRect(x: x + margin, y: 0, width: width - x - 2 * margin, height: self.frame.height)
+            self.setWidth(x + 2 * margin + MenuDrawing.bars(value, in: frame, color: self.colorState))
+            return
+        }
+
         let box = NSBezierPath(roundedRect: NSRect(
             x: x + offset,
             y: offset,
@@ -276,6 +287,16 @@ public class BarChart: WidgetWrapper {
             state: self.frameState
         )
         self.frameSettingsView = frame
+        if let styleOption {
+            let update = { [weak self, weak box, weak frame] in
+                let active = self?.styleOption?.enabled == true
+                box?.isEnabled = !active
+                frame?.isEnabled = !active
+                self?.redraw()
+            }
+            styleOption.addSwitch(to: view, changed: update)
+            update()
+        }
         
         view.addArrangedSubview(PreferencesSection([
             PreferencesRow(localizedString("Label"), component: self.switchView(
