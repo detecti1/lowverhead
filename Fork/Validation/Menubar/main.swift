@@ -1,5 +1,5 @@
 import AppKit
-import Kit
+@testable import Kit
 
 _ = NSApplication.shared
 NSApp.setActivationPolicy(.prohibited)
@@ -89,7 +89,7 @@ func capture(_ name: String, items: [WidgetWrapper], dark: Bool, fills: [SColor]
     _ = render()
     flush()
     let bitmap = render()
-    precondition(items.allSatisfy { frame.contains($0.frame) })
+    guard items.allSatisfy({ frame.contains($0.frame) }) else { fail("\(name) exceeds the preview frame") }
     if !fills.isEmpty {
         var missing = Set(fills.compactMap { ($0.additional as? NSColor)?.hexString })
         for y in 0..<bitmap.pixelsHigh where !missing.isEmpty {
@@ -104,6 +104,38 @@ func capture(_ name: String, items: [WidgetWrapper], dark: Bool, fills: [SColor]
     print(name, items.map { $0.frame.width })
     for widget in items { widget.removeFromSuperview() }
     return data
+}
+
+@MainActor
+func checkDisplaySleep(expected: Data) throws {
+    let display = MenuDisplay.shared
+    let initial = display.asleep
+    defer { display.setAsleep(initial) }
+    display.setAsleep(false)
+    let live = widgets()
+    for item in live { item.menuDisplay = display }
+    update(live)
+    (live[2] as! PieChart).setValue([ColorValue(0.5, color: .systemYellow)])
+    flush()
+    let before = try capture("before-sleep", items: live, dark: true)
+    guard before != expected, display.pendingCount == 0 else { fail("invalid awake baseline") }
+
+    display.setAsleep(true)
+    update(live, low: true)
+    // Three wrappers and the styled pie subview each request a redraw.
+    let pending = display.pendingCount
+    guard pending == live.count else { fail("expected four deferred views, got \(pending)") }
+    update(live)
+    (live[3] as! SpeedWidget).setValue(input: 0, output: 0, available: false)
+    update(live, low: true)
+    guard display.pendingCount == pending else { fail("widget requests accumulated during sleep") }
+
+    display.setAsleep(false)
+    flush()
+    guard display.pendingCount == 0 else { fail("pending requests after wake") }
+    let after = try capture("after-wake", items: live, dark: true)
+    guard after == expected else { fail("wake did not restore the latest values and widths") }
+    print("Menu sleep: \(pending) deferred views, wake matches the awake 2x reference")
 }
 
 // Capture the same option rows that the settings window embeds.
@@ -154,7 +186,9 @@ precondition(styled == persisted)
 try checkPalette()
 Store.shared.set(key: "Network_speedUnit", value: SizeUnit.KB.key)
 update(restored, low: true)
-_ = try capture("long", items: restored, dark: true)
+let long = try capture("long", items: restored, dark: true)
+do { try MainActor.assumeIsolated { try checkDisplaySleep(expected: long) } }
+catch { fail("menu sleep preview: \(error)") }
 precondition(restored[3].frame.width > items[3].frame.width)
 Store.shared.remove("Network_speedUnit")
 Store.shared.set(key: "Network_speed_icon", value: "arrows")
