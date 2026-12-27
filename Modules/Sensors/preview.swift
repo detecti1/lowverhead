@@ -202,12 +202,10 @@ internal class Preview: PreviewWrapper {
             chart.setHistory(nil, field: "")
             return
         }
-        if self.selectedSensor != key {
-            self.selectedSensor = key
-            self.chartHistory.setPoints(reading.history.snapshot().compactMap { $0 })
-            self.chartHistory.resize(reading.history.capacity)
-            chart.historyUpdated()
-        }
+        // A reattached sensor can have the same key but a new history, including gaps.
+        self.selectedSensor = key
+        self.chartHistory.restoreSnapshot(reading.history.snapshot())
+        chart.historyUpdated()
         let sensor = reading.sensor
         let fan = sensor.type == .fan
         let legend = fan || (sensor.type == .temperature && UnitTemperature.current == .celsius)

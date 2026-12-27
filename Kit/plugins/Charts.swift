@@ -319,9 +319,13 @@ public final class LineChartData {
     }
     
     public func setPoints(_ points: [DoubleValue]) {
+        self.restoreSnapshot(points)
+    }
+
+    public func restoreSnapshot(_ points: [DoubleValue?]) {
         self.lock.lock()
         defer { self.lock.unlock() }
-        self.points = points.map { Optional($0) }
+        self.points = points
         self.head = 0
     }
     
