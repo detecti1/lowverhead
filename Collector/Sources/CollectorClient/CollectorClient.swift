@@ -9,16 +9,14 @@ public enum CollectorClientError: Error, Equatable {
 
 /// Synchronous. Call from a background thread and retain a separate token for each active reader.
 public struct CollectorClient: Sendable {
-    private let service: String
-    private let requirement: String?
+    private let transport: Transport
 
     public init(signingCertificate: String) {
         self.init(service: collectorService, signingCertificate: signingCertificate)
     }
 
     init(service: String, signingCertificate: String) {
-        self.service = service
-        self.requirement = codeRequirement(for: .collector, certificate: signingCertificate)
+        transport = Transport(service: service, certificate: signingCertificate)
     }
 
     public func ping() throws {
@@ -75,18 +73,66 @@ public struct CollectorClient: Sendable {
         }
     }
 
+    // Retain a retired connection until other in-flight callers have finished.
+    private final class Channel {
+        let connection: xpc_connection_t
+
+        init(service: String) {
+            let flags = service == collectorService ? UInt64(XPC_CONNECTION_MACH_SERVICE_PRIVILEGED) : 0
+            connection = xpc_connection_create_mach_service(service, .global(), flags)
+        }
+
+        deinit { xpc_connection_cancel(connection) }
+    }
+
+    private final class Transport: @unchecked Sendable {
+        private let service: String
+        private let requirement: String?
+        private let lock = NSLock()
+        private var current: Channel?
+
+        init(service: String, certificate: String) {
+            self.service = service
+            requirement = codeRequirement(for: .collector, certificate: certificate)
+        }
+
+        func acquire() throws -> Channel {
+            lock.lock()
+            defer { lock.unlock() }
+            if let current { return current }
+            guard let requirement else { throw CollectorClientError.untrusted }
+            let channel = Channel(service: service)
+            let connection = channel.connection
+            xpc_connection_set_event_handler(connection) { [weak self, weak channel] event in
+                if xpc_get_type(event) == XPC_TYPE_ERROR, let channel {
+                    self?.retire(channel)
+                }
+            }
+            guard xpc_connection_set_peer_code_signing_requirement(connection, requirement) == 0
+            else { throw CollectorClientError.untrusted }
+            current = channel
+            xpc_connection_activate(connection)
+            return channel
+        }
+
+        func retire(_ channel: Channel) {
+            lock.lock()
+            defer { lock.unlock() }
+            if current === channel { current = nil }
+        }
+    }
+
     private func call(_ request: Request) throws -> Reply {
-        guard let requirement else { throw CollectorClientError.untrusted }
-        let flags = service == collectorService ? UInt64(XPC_CONNECTION_MACH_SERVICE_PRIVILEGED) : 0
-        let connection = xpc_connection_create_mach_service(service, .global(), flags)
-        defer { xpc_connection_cancel(connection) }
-        xpc_connection_set_event_handler(connection) { _ in }
-        guard xpc_connection_set_peer_code_signing_requirement(connection, requirement) == 0
-        else { throw CollectorClientError.untrusted }
-        xpc_connection_activate(connection)
+        let channel = try transport.acquire()
+        defer { withExtendedLifetime(channel) {} }
         let pending = Pending()
-        xpc_connection_send_message_with_reply(connection, request.message, .global()) { pending.receive($0) }
-        guard pending.ready.wait(timeout: .now() + 2) == .success else { throw CollectorClientError.timeout }
+        xpc_connection_send_message_with_reply(channel.connection, request.message, .global()) { pending.receive($0) }
+        // Never replay a request that may already have advanced a sampling baseline.
+        guard pending.ready.wait(timeout: .now() + 2) == .success else {
+            transport.retire(channel)
+            throw CollectorClientError.timeout
+        }
+        if case .failure = pending.result { transport.retire(channel) }
         let reply = try pending.result.get()
         switch reply {
         case .invalidRequest: throw CollectorClientError.invalidRequest
