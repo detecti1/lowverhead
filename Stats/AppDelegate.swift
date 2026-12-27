@@ -69,8 +69,14 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
     private var popupHotKeys: PopupHotKeys?
     
     static func main() {
+        #if !STATS_UPSTREAM
+        CollectorSetup.dispatchCLI()
+        #endif
         let launchStart = Date()
         let app = NSApplication.shared
+        #if !STATS_UPSTREAM
+        guard CollectorSetup.prepare() else { return }
+        #endif
         let delegate = AppDelegate()
         delegate.launchStart = launchStart
         app.delegate = delegate

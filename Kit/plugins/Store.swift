@@ -109,7 +109,7 @@ public class Store {
     // credentials, change a fan mode, or skip local setup.
     static func portablePreferences(_ values: [String: Any]) -> [String: Any] {
         let localKeys: Set<String> = [
-            "setupProcess", "runAtLoginInitialized", "version", "update-interval",
+            "LowverheadCollectorReady", "setupProcess", "runAtLoginInitialized", "version", "update-interval",
             "telemetry_id", "access_token", "refresh_token", "Clock_ntpSync", "Clock_ntpEnabled",
             "Network_connectivityEnabled", "Sensors_fanControl", "Sensors_speed", "Sensors_fansSync"
         ]
@@ -119,6 +119,12 @@ public class Store {
         ]
         return values.filter { key, _ in
             !localKeys.contains(key) && !key.hasSuffix("_system_stats") && !localPrefixes.contains(where: key.hasPrefix)
+        }
+    }
+
+    public func copyStatsPreferences(_ source: [String: Any]) {
+        for (key, value) in Self.portablePreferences(source) where !key.hasPrefix("NS") && !key.hasPrefix("Apple") {
+            self.setValue(value, for: key)
         }
     }
 
@@ -133,7 +139,7 @@ public class Store {
               let dict = NSDictionary(contentsOf: url) as? [String: Any] else { return }
 
         var preferences = Self.portablePreferences(dict)
-        for key in ["setupProcess", "runAtLoginInitialized", "version"] {
+        for key in ["LowverheadCollectorReady", "setupProcess", "runAtLoginInitialized", "version"] {
             preferences[key] = self.defaults.object(forKey: key)
         }
         let importedDict = preferences

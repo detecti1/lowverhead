@@ -68,6 +68,9 @@ class ApplicationSettings: NSStackView {
     private var remoteControlBtn: NSSwitch?
     private var remoteUpdatesBtn: NSSwitch?
     
+    @objc private func repairCollector() { CollectorSetup.repair() }
+    @objc private func removeCollector() { CollectorSetup.remove() }
+
     private var combinedModulesView: PreferencesSection?
     private var fanHelperView: PreferencesSection?
     private var remoteView: PreferencesSection?
@@ -215,6 +218,15 @@ class ApplicationSettings: NSStackView {
             )
         ]))
         
+        #if !STATS_UPSTREAM
+        scrollView.stackView.addArrangedSubview(PreferencesSection(title: CollectorSetup.text("Process rankings", "进程排行"), [
+            PreferencesRow(CollectorSetup.text("Read-only service", "只读采集服务"),
+                           component: self.buttonView(#selector(self.repairCollector), text: CollectorSetup.text("Repair", "修复"))),
+            PreferencesRow(CollectorSetup.text("Remove service and quit", "卸载服务并退出"),
+                           component: self.buttonView(#selector(self.removeCollector), text: localizedString("Uninstall")))
+        ]))
+        #endif
+
         #if STATS_UPSTREAM
         self.fanHelperView = PreferencesSection([
             PreferencesRow(

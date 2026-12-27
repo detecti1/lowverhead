@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		10BEADE00000000000000016 /* CollectorClient in Frameworks */ = {isa = PBXBuildFile; productRef = 10BEADE00000000000000015 /* CollectorClient */; };
 		10BEADE0000000000000000B /* ProcessRankings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEADE00000000000000001 /* ProcessRankings.swift */; };
+		10BEADE0000000000000000A /* CollectorSetup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEADE00000000000000000 /* CollectorSetup.swift */; };
 		017822E24D054FF685503E7C /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 9A9B25BD24F7DE2B00C3CCE6 /* Localizable.strings */; };
 		4A05F9BD83C04F70BFFF7F37 /* Kit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 369463B2B7EA4AF0A895A9B6 /* Kit.swift */; };
 		5C038CF62D86EE8A00516809 /* SystemStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C038CF52D86EE8700516809 /* SystemStats.swift */; };
@@ -542,6 +543,7 @@
 
 /* Begin PBXFileReference section */
 		10BEADE00000000000000001 /* ProcessRankings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProcessRankings.swift; path = Fork/Integration/ProcessRankings.swift; sourceTree = SOURCE_ROOT; };
+		10BEADE00000000000000000 /* CollectorSetup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CollectorSetup.swift; path = Fork/Integration/CollectorSetup.swift; sourceTree = SOURCE_ROOT; };
 		0192A7ED2B017E190056F918 /* hi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = hi; path = hi.lproj/Localizable.strings; sourceTree = "<group>"; };
 		13BE56042D0E6963001C58EC /* en-AU */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en-AU"; path = "en-AU.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		2658929724FC0F3B00FB3B6A /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
@@ -959,6 +961,7 @@
 		10BEADE00000000000000028 /* Lowverhead */ = {
 			isa = PBXGroup;
 			children = (
+				10BEADE00000000000000000 /* CollectorSetup.swift */,
 				10BEADE00000000000000001 /* ProcessRankings.swift */,
 			);
 			name = Lowverhead;
@@ -2283,6 +2286,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				10BEADE0000000000000000A /* CollectorSetup.swift in Sources */,
 				9AABEB7A243FD26200668CB0 /* AppDelegate.swift in Sources */,
 				9A9EA9452476D34500E3B883 /* Update.swift in Sources */,
 				9A045EB72594F8D100ED58F2 /* Dashboard.swift in Sources */,
