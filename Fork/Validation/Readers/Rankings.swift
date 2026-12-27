@@ -61,10 +61,19 @@ private func check<Row: Codable>(_ reader: NativeProcessReader<Row>, _ kind: Mod
 
 func checkRankings() {
     let store = Store.shared
+    func needsWizard() -> Bool {
+        !store.exist(key: "setupProcess") && !store.exist(key: "runAtLoginInitialized")
+    }
+    require(needsWizard(), "fresh profile skipped setup")
+    store.copyStatsPreferences(["setupProcess": true, "runAtLoginInitialized": true, "NSWindow Frame": "fixture"])
+    require(needsWizard(), "excluded preferences skipped setup")
     store.copyStatsPreferences(["RAM_combinedProcesses": true, "LowverheadCollectorReady": true,
+                                "setupProcess": false, "runAtLoginInitialized": true,
                                 "access_token": "fixture", "Clock_ntpEnabled": true, "Network_connectivityEnabled": true,
                                 "fan_1": 3000, "NSWindow Frame": "fixture", "remote_machine": "fixture"])
-    for key in ["LowverheadCollectorReady", "access_token", "Clock_ntpEnabled", "Network_connectivityEnabled",
+    require(store.bool(key: "RAM_combinedProcesses", defaultValue: false), "missing copied preference")
+    require(!needsWizard() && store.bool(key: "setupProcess", defaultValue: false), "wizard after Stats import")
+    for key in ["LowverheadCollectorReady", "runAtLoginInitialized", "access_token", "Clock_ntpEnabled", "Network_connectivityEnabled",
                 "fan_1", "NSWindow Frame", "remote_machine"] {
         require(!store.exist(key: key), "migrated excluded preference \(key)")
     }

@@ -123,9 +123,15 @@ public class Store {
     }
 
     public func copyStatsPreferences(_ source: [String: Any]) {
-        for (key, value) in Self.portablePreferences(source) where !key.hasPrefix("NS") && !key.hasPrefix("Apple") {
+        let preferences = Self.portablePreferences(source).filter {
+            !$0.key.hasPrefix("NS") && !$0.key.hasPrefix("Apple")
+        }
+        guard !preferences.isEmpty else { return }
+        for (key, value) in preferences {
             self.setValue(value, for: key)
         }
+        // A successful first-run import replaces the preset wizard. Keep login consent local.
+        self.set(key: "setupProcess", value: true)
     }
 
     public func export(to url: URL) {
