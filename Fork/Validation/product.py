@@ -28,6 +28,9 @@ info = check_info(app / "Info.plist", CFBundleIdentifier=identifier, CFBundleDis
                   LowverheadRepositoryURL="https://github.com/detecti1/lowverhead")
 require("Serhiy Mytrovtsiy" in info["NSHumanReadableCopyright"], "Missing upstream copyright")
 require("SMPrivilegedExecutables" not in info and "TeamId" not in info, "Unexpected helper or team ID")
+executable = (app / "MacOS/Lowverhead").read_bytes()
+for marker in (b"--mount-path", b"--dmg-path", b"/usr/bin/hdiutil"):
+    require(marker not in executable, f"Unexpected updater cleanup in app: {marker!r}")
 permissions = plistlib.loads((product / "Stats.entitlements").read_bytes())
 require("com.apple.security.application-groups" not in permissions, "Unexpected shared defaults group")
 

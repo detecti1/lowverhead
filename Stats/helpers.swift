@@ -34,6 +34,7 @@ extension AppDelegate {
             }
         }
         
+        #if STATS_UPSTREAM
         if let mountIndex = args.firstIndex(of: "--mount-path") {
             if args.indices.contains(mountIndex+1) {
                 let mountPath = args[mountIndex+1]
@@ -70,6 +71,7 @@ extension AppDelegate {
                 }
             }
         }
+        #endif
     }
     
     internal func parseVersion() {
