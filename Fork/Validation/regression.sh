@@ -88,6 +88,7 @@ step application_samples python3 -B Fork/Validation/Application/test_samples.py 
 step smc make test-smc
 step collector swift test --package-path Collector -c release
 step xctest_and_preview xctest_and_preview
+step history Fork/Validation/History/run.sh "$out"/tmp/lowverhead-build.*
 step network Fork/Validation/Network/run.sh "$out"/tmp/lowverhead-build.*/DerivedData/Build/Products/Release
 step rankings Fork/Validation/Readers/run.sh "$out"/tmp/lowverhead-build.* rankings
 step unsigned_build unsigned_build
