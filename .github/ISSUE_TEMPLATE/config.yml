@@ -1,9 +1,5 @@
-blank_issues_enabled: false
-
+blank_issues_enabled: true
 contact_links:
-  - name: Search existing issues
-    url: https://github.com/exelban/stats/issues?q=is%3Aissue
-    about: Search open and closed issues before reporting a bug or requesting a feature.
-  - name: Frequently asked questions
-    url: https://github.com/exelban/stats#faqs
-    about: Check known issues, solutions, and unsupported features before opening an issue.
+  - name: Search Lowverhead issues
+    url: https://github.com/detecti1/lowverhead/issues?q=is%3Aissue
+    about: Search open and closed reports before filing a new issue.
