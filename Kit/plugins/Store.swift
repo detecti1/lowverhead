@@ -105,23 +105,6 @@ public class Store {
         }
     }
     
-    // File imports may originate from Stats. They cannot grant consent, transfer
-    // credentials, change a fan mode, or skip local setup.
-    static func portablePreferences(_ values: [String: Any]) -> [String: Any] {
-        let localKeys: Set<String> = [
-            "LowverheadCollectorReady", "setupProcess", "runAtLoginInitialized", "version", "update-interval",
-            "telemetry_id", "access_token", "refresh_token", "Clock_ntpSync", "Clock_ntpEnabled",
-            "Network_connectivityEnabled", "Sensors_fanControl", "Sensors_speed", "Sensors_fansSync"
-        ]
-        let localPrefixes = [
-            "remote_", "Remote_", "updater_", "support_", "fan_",
-            "Network_publicIP", "Network_notifications_publicIP"
-        ]
-        return values.filter { key, _ in
-            !localKeys.contains(key) && !key.hasSuffix("_system_stats") && !localPrefixes.contains(where: key.hasPrefix)
-        }
-    }
-
     public func copyStatsPreferences(_ source: [String: Any]) {
         let preferences = Self.portablePreferences(source).filter {
             !$0.key.hasPrefix("NS") && !$0.key.hasPrefix("Apple")
