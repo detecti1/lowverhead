@@ -21,3 +21,7 @@ web
 *.pfx
 *.key
 *.keychain-db
+
+# Private maintainer workspace and local agent instructions
+/.local/
+/AGENTS.md
