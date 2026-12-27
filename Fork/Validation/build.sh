@@ -1,0 +1,38 @@
+#!/bin/bash
+# Build a committed revision without changing tracked resources or installing Stats.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+revision=$(git rev-parse --verify "${1:-HEAD}^{commit}")
+case "${2:-release}" in
+  release) args=(build) ;;
+  test) args=(ENABLE_TESTABILITY=YES build-for-testing) ;;
+  *) echo "Usage: $0 [revision] [release|test]" >&2; exit 2 ;;
+esac
+out=$(mktemp -d "${TMPDIR:-/tmp}/lowverhead-build.XXXXXX")
+out=$(cd "$out" && pwd -P)
+echo "Source: $revision"
+echo "Output: $out"
+mkdir "$out/source"
+git archive "$revision" | tar -x -C "$out/source"
+cd "$out/source"
+xcodebuild -project Stats.xcodeproj -scheme Stats -configuration Release \
+  -destination 'platform=macOS,arch=arm64' -derivedDataPath "$out/DerivedData" \
+  CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= \
+  CODE_SIGN_ENTITLEMENTS= ONLY_ACTIVE_ARCH=YES "${args[@]}" > "$out/build.log" 2>&1 || {
+    grep -m 10 'error:' "$out/build.log" || tail -30 "$out/build.log"
+    exit 1
+}
+products="$out/DerivedData/Build/Products/Release"
+app="$products/Stats.app"
+codesign --verify --deep --strict "$app"
+echo "Build only (upstream bundle IDs): $app"
+if [[ ${2:-release} == test ]]; then
+  # Load the test bundle directly. Never launch the host with the user's Stats identity.
+  mkdir "$out/home"
+  CFFIXED_USER_HOME="$out/home" DYLD_FRAMEWORK_PATH="$products" \
+    "$(xcrun -f xctest)" "$app/Contents/PlugIns/Tests.xctest" > "$out/xctest.log" 2>&1 || {
+    grep -E 'error:|failed|Executed ' "$out/xctest.log" || tail -30 "$out/xctest.log"
+    exit 1
+  }
+  grep 'Executed ' "$out/xctest.log" | tail -1
+fi
