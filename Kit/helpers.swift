@@ -741,7 +741,6 @@ public struct TopProcess: Codable, Process_p {
 
 public func fetchIOService(_ name: String) -> [NSDictionary]? {
     var iterator: io_iterator_t = io_iterator_t()
-    var obj: io_registry_entry_t = 1
     var list: [NSDictionary] = []
     
     let result = IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching(name), &iterator)
@@ -750,8 +749,9 @@ public func fetchIOService(_ name: String) -> [NSDictionary]? {
         return nil
     }
     
-    while obj != 0 {
-        obj = IOIteratorNext(iterator)
+    while true {
+        let obj = IOIteratorNext(iterator)
+        guard obj != 0 else { break }
         if let props = getIOProperties(obj) {
             list.append(props)
         }
