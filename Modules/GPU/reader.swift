@@ -45,10 +45,7 @@ internal class InfoReader: Reader<GPUs> {
     private var displays: [gpu_s] = []
     private var devices: [device] = []
     
-    private var aneChannels: CFMutableDictionary? = nil
-    private var aneSubscription: IOReportSubscriptionRef? = nil
-    private var previousANEEnergy: Double = 0
-    private var previousANERead: Date? = nil
+    private var aneReader: ANEPowerReader?
     private var aneMaxPower: Double = 8.0
     
     private var framesChannels: CFMutableDictionary? = nil
@@ -68,7 +65,7 @@ internal class InfoReader: Reader<GPUs> {
         
         #if arch(arm64)
         self.aneMaxPower = maxANEPower(for: SystemKit.shared.device.platform)
-        self.setupANE()
+        self.aneReader = ANEPowerReader()
         self.setupFrames()
         #endif
         
@@ -103,6 +100,9 @@ internal class InfoReader: Reader<GPUs> {
         guard let accelerators = fetchIOService(kIOAcceleratorClassName) else {
             return
         }
+        #if arch(arm64)
+        let anePower = self.aneReader?.read()
+        #endif
         var devices = self.devices
         
         for (index, accelerator) in accelerators.enumerated() {
@@ -214,7 +214,6 @@ internal class InfoReader: Reader<GPUs> {
         }
         
         #if arch(arm64)
-        let anePower = self.readANEPower()
         let aneUtil = anePower.map { min(1.0, max(0.0, $0 / self.aneMaxPower)) }
         let fpsValue = self.readFrames()
         for i in self.gpus.list.indices where self.gpus.list[i].IOClass.lowercased().contains("agx") {
@@ -282,73 +281,6 @@ internal class InfoReader: Reader<GPUs> {
         let delta = total - self.previousFramesCount
         guard delta >= 0 else { return nil }
         return Double(delta) / elapsed
-    }
-    
-    // MARK: - ANE power
-    
-    private func setupANE() {
-        guard let channel = IOReportCopyChannelsInGroup("Energy Model" as CFString, nil, 0, 0, 0)?.takeRetainedValue() else { return }
-        
-        let size = CFDictionaryGetCount(channel)
-        guard let mutable = CFDictionaryCreateMutableCopy(kCFAllocatorDefault, size, channel),
-              let dict = mutable as? [String: Any], dict["IOReportChannels"] != nil else { return }
-        
-        self.aneChannels = mutable
-        var sub: Unmanaged<CFMutableDictionary>?
-        self.aneSubscription = IOReportCreateSubscription(nil, mutable, &sub, 0, nil)
-        sub?.release()
-    }
-    
-    private func readANEPower() -> Double? {
-        guard let subscription = self.aneSubscription,
-              let channels = self.aneChannels,
-              let reportSample = IOReportCreateSamples(subscription, channels, nil)?.takeRetainedValue(),
-              let dict = reportSample as? [String: Any],
-              let channelsList = dict["IOReportChannels"] as? NSArray else {
-            return nil
-        }
-        let items = channelsList as CFArray
-        
-        var currentEnergy: Double = 0
-        var found = false
-        
-        for i in 0..<CFArrayGetCount(items) {
-            let item = unsafeBitCast(CFArrayGetValueAtIndex(items, i), to: CFDictionary.self)
-            
-            guard let group = IOReportChannelGetGroup(item)?.takeUnretainedValue() as? String,
-                  group == "Energy Model",
-                  let channel = IOReportChannelGetChannelName(item)?.takeUnretainedValue() as? String,
-                  channel.starts(with: "ANE") else { continue }
-            
-            let raw = Double(IOReportSimpleGetIntegerValue(item, 0))
-            let unit = (IOReportChannelGetUnitLabel(item)?.takeUnretainedValue() as? String)?
-                .trimmingCharacters(in: .whitespaces) ?? ""
-                
-            let joules: Double
-            switch unit.lowercased() {
-            case "mj":       joules = raw / 1e3
-            case "uj", "µj": joules = raw / 1e6
-            case "nj":       joules = raw / 1e9
-            case "pj":       joules = raw / 1e12
-            default:         joules = raw / 1e9
-            }
-            
-            currentEnergy += joules
-            found = true
-        }
-        
-        guard found else { return nil }
-        
-        let now = Date()
-        defer {
-            self.previousANEEnergy = currentEnergy
-            self.previousANERead = now
-        }
-        
-        guard let previousRead = self.previousANERead else { return 0 }
-        let elapsed = now.timeIntervalSince(previousRead)
-        guard elapsed > 0 else { return 0 }
-        return (currentEnergy - self.previousANEEnergy) / elapsed
     }
 }
 

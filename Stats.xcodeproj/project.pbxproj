@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		10BEADE00000000000000016 /* CollectorClient in Frameworks */ = {isa = PBXBuildFile; productRef = 10BEADE00000000000000015 /* CollectorClient */; };
+		10BEADE0000000000000000C /* EnergyModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEADE00000000000000002 /* EnergyModel.swift */; };
 		10BEADE0000000000000000B /* ProcessRankings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEADE00000000000000001 /* ProcessRankings.swift */; };
 		10BEADE0000000000000000A /* CollectorSetup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEADE00000000000000000 /* CollectorSetup.swift */; };
 		017822E24D054FF685503E7C /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 9A9B25BD24F7DE2B00C3CCE6 /* Localizable.strings */; };
@@ -542,6 +543,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		10BEADE00000000000000002 /* EnergyModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = EnergyModel.swift; path = Fork/Energy/EnergyModel.swift; sourceTree = SOURCE_ROOT; };
 		10BEADE00000000000000001 /* ProcessRankings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProcessRankings.swift; path = Fork/Integration/ProcessRankings.swift; sourceTree = SOURCE_ROOT; };
 		10BEADE00000000000000000 /* CollectorSetup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CollectorSetup.swift; path = Fork/Integration/CollectorSetup.swift; sourceTree = SOURCE_ROOT; };
 		0192A7ED2B017E190056F918 /* hi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = hi; path = hi.lproj/Localizable.strings; sourceTree = "<group>"; };
@@ -963,6 +965,7 @@
 			children = (
 				10BEADE00000000000000000 /* CollectorSetup.swift */,
 				10BEADE00000000000000001 /* ProcessRankings.swift */,
+				10BEADE00000000000000002 /* EnergyModel.swift */,
 			);
 			name = Lowverhead;
 			sourceTree = "<group>";
@@ -2303,6 +2306,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				10BEADE0000000000000000C /* EnergyModel.swift in Sources */,
 				10BEADE0000000000000000B /* ProcessRankings.swift in Sources */,
 				5C8E001029269C7F0027C75A /* protocol.swift in Sources */,
 				5C621D822B4770D6004ED7AF /* process.swift in Sources */,
@@ -3296,6 +3300,7 @@
 				MARKETING_VERSION = 1.0;
 				OTHER_LDFLAGS = "-w";
 				PRODUCT_BUNDLE_IDENTIFIER = eu.exelban.Stats.Kit;
+				SWIFT_INCLUDE_PATHS = ("$(inherited)", "$(SRCROOT)/Fork/Energy/IOReport", );
 				PRODUCT_NAME = "$(TARGET_NAME:c99extidentifier)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SKIP_INSTALL = YES;
@@ -3333,6 +3338,7 @@
 				MARKETING_VERSION = 1.0;
 				OTHER_LDFLAGS = "-w";
 				PRODUCT_BUNDLE_IDENTIFIER = eu.exelban.Stats.Kit;
+				SWIFT_INCLUDE_PATHS = ("$(inherited)", "$(SRCROOT)/Fork/Energy/IOReport", );
 				PRODUCT_NAME = "$(TARGET_NAME:c99extidentifier)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SKIP_INSTALL = YES;
