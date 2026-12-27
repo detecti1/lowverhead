@@ -3,6 +3,7 @@ import Kit
 @testable import StatsCPU
 @testable import StatsRAM
 @testable import StatsSensors
+@testable import StatsGPU
 
 private final class Count {
     private let lock = NSLock()
@@ -63,5 +64,48 @@ func cycle() {
     for (reader, _) in readers {
         reader.stop()
         reader.terminate()
+    }
+}
+
+// Use the existing Clock alignment option. Deliberately stagger startup to
+// measure the case where independent readers are initially out of phase.
+func alignment(staggered: Bool) {
+    let load = StatsCPU.LoadReader(.CPU, history: true)
+    let memory = StatsRAM.UsageReader(.RAM, history: true)
+    let sensors = StatsSensors.SensorsReader()
+    let gpu = StatsGPU.InfoReader(.GPU, history: true)
+    let counts = [Count(), Count(), Count(), Count()]
+    load.callbackHandler = { _ in counts[0].increment() }
+    memory.callbackHandler = { _ in counts[1].increment() }
+    sensors.callbackHandler = { _ in counts[2].increment() }
+    gpu.callbackHandler = { _ in counts[3].increment() }
+    let readers: [Reader_p] = [load, memory, sensors, gpu]
+    var valid = true
+    let order = staggered ? [false, true, true, false] : [true, false, false, true]
+    for aligned in order {
+        load.alignToSecondBoundary = aligned
+        memory.alignToSecondBoundary = aligned
+        sensors.alignToSecondBoundary = aligned
+        gpu.alignToSecondBoundary = aligned
+        let base = Date(timeIntervalSince1970: ceil(Date().timeIntervalSince1970))
+        for (index, reader) in readers.enumerated() {
+            reader.setInterval(1)
+            RunLoop.main.run(until: base.addingTimeInterval(0.05 + (staggered ? Double(index) * 0.20 : 0)))
+            reader.start()
+        }
+        RunLoop.main.run(until: base.addingTimeInterval(2.94))
+        counts.forEach { _ = $0.take() }
+        let before = Counters()
+        RunLoop.main.run(until: base.addingTimeInterval(14.94))
+        let after = Counters()
+        let samples = counts.map { $0.take() }
+        after.report("staggered=\(staggered) aligned=\(aligned) samples=\(samples)", since: before)
+        valid = valid && samples.allSatisfy { $0 == 12 }
+        readers.forEach { $0.stop() }
+    }
+    readers.forEach { $0.terminate() }
+    if !valid {
+        fputs("Unequal sample counts. Discard this timing comparison.\n", stderr)
+        exit(1)
     }
 }

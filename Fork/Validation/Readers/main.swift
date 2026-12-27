@@ -54,6 +54,11 @@ func measure<T>(_ label: String, _ reader: Reader<T>) {
     fflush(stdout)
 }
 
+if let mode = CommandLine.arguments.dropFirst().first, ["alignment", "staggered"].contains(mode) {
+    alignment(staggered: mode == "staggered")
+    exit(0)
+}
+
 if CommandLine.arguments.dropFirst().first == "cycle" {
     cycle()
     exit(0)

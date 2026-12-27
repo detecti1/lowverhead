@@ -2,8 +2,8 @@
 set -euo pipefail
 out=$(cd "${1:?Pass the Output directory of build.sh HEAD test}" && pwd -P)
 case ${2:-single} in
-  single|cycle) ;;
-  *) echo "Usage: $0 build-output [single|cycle]" >&2; exit 2 ;;
+  single|cycle|alignment|staggered) ;;
+  *) echo "Usage: $0 build-output [single|cycle|alignment|staggered]" >&2; exit 2 ;;
 esac
 products="$out/DerivedData/Build/Products/Release"
 cd "$(dirname "$0")"
