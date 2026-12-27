@@ -145,6 +145,17 @@ check(traffic.usage.historyValues.isEmpty, "Recovery crossed a gap")
 traffic.counters = Bandwidth(upload: 103, download: 205)
 traffic.read()
 check(traffic.usage.historyValues == ["upload": 3, "download": 5])
+guard let reachability = Mirror(reflecting: traffic).superclassMirror?.descendant("reachability") as? Reachability else {
+    fail("Missing reachability callback")
+}
+traffic.active = true
+reachability.unreachable()
+check(traffic.usage.historyValues.isEmpty, "Offline reset entered history as zero")
+traffic.read()
+check(traffic.usage.historyValues.isEmpty, "Reconnect needs a baseline")
+traffic.read()
+check(traffic.usage.historyValues == ["upload": 0, "download": 0], "Lost the first valid zero after reconnect")
+traffic.active = false
 traffic.terminate()
 store.set(key: "Network_reader", value: "interface")
 usage.read()
