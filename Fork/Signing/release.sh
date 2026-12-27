@@ -13,9 +13,11 @@ unset RELEASE_CERTIFICATE_P12 RELEASE_CERTIFICATE_PASSWORD
 work=$(mktemp -d "${TMPDIR:-/tmp}/lowverhead-release.XXXXXXXX")
 keychain="$work/release.keychain-db"
 cleanup() {
-    if [[ -f $keychain ]]; then security delete-keychain "$keychain"; fi
-    rm -f "$work/signing.p12"
-    rmdir "$work"
+    local result=$?
+    rm -f "$work/signing.p12" || result=1
+    if [[ -f $keychain ]]; then security delete-keychain "$keychain" || result=1; fi
+    rmdir "$work" || result=1
+    exit "$result"
 }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
@@ -26,6 +28,7 @@ security create-keychain -p "$unlock" "$keychain"
 security unlock-keychain -p "$unlock" "$keychain"
 printf '%s\n' "$password" | python3 -B Fork/Signing/import-p12.py "$work/signing.p12" "$RELEASE_SIGNER_SHA1" "$keychain"
 unset password
+rm -f "$work/signing.p12"
 security set-key-partition-list -S apple-tool:,apple: -s -k "$unlock" "$keychain" >/dev/null
 unset unlock
 Fork/Signing/sign.sh "$1" "$RELEASE_SIGNER_SHA1" "$keychain"
