@@ -105,7 +105,7 @@ measure("disk.process", StatsDisk.ProcessReader(.disk))
 measure("ram.process", StatsRAM.ProcessReader(.RAM))
 Store.shared.set(key: "RAM_combinedProcesses", value: true)
 measure("ram.combined", StatsRAM.ProcessReader(.RAM))
+measure("net.process", StatsNet.ProcessReader(.network))
 #else
 print("Use rankings for the asynchronous process readers and --collector-verify for live data")
 #endif
-measure("net.process", StatsNet.ProcessReader(.network))

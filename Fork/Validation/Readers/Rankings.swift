@@ -42,7 +42,7 @@ private func check<Row: Codable>(_ reader: NativeProcessReader<Row>, _ kind: Mod
         tokens.append(token)
         if tokens.count == 1 {
             entered.signal()
-            _ = release.wait(timeout: .now() + 2)
+            require(release.wait(timeout: .now() + 2) == .success, "delayed reply was never released")
         }
         return [.init(pid: 123, name: "fixture", usage: 27.5, read: 17, write: 29)]
     }
