@@ -69,7 +69,8 @@ public protocol Sensor_p {
 }
 
 extension Sensor_p {
-    var previewValue: Double {
+    var previewValue: Double? {
+        if (self as? Sensor)?.powerUnavailable == true { return nil }
         if let fan = self as? Fan {
             return Double(fan.percentage)
         }
@@ -118,15 +119,14 @@ public class Sensors_List: Codable, RemoteType, HistoryValues {
     
     var previewSensors: [Sensor_p] {
         let unknown = Store.shared.bool(key: "Sensors_unknown", defaultValue: false)
-        return self.sensors.filter {
-            $0.value.isFinite && (unknown || $0.group != .unknown) && ($0 as? Sensor)?.powerUnavailable != true
-        }
+        // A missing interval does not remove the sensor or its live chart.
+        return self.sensors.filter { $0.value.isFinite && (unknown || $0.group != .unknown) }
     }
     
     public var historyValues: [String: Double] {
         var values: [String: Double] = [:]
         for sensor in self.previewSensors {
-            values[sensor.key] = sensor.previewValue / 100
+            if let value = sensor.previewValue { values[sensor.key] = value / 100 }
         }
         return values
     }

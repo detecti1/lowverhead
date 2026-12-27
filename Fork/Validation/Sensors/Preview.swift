@@ -5,22 +5,33 @@ import Kit
 let list = Sensors_List()
 var cpu = Sensor(key: "CPU Power", name: "CPU", group: .CPU, type: .power,
                  platforms: Platform.apple, isComputed: true, powerUnavailable: true)
+let reading = SensorReading(cpu)
 
-// A missing interval can leave the previous numeric reading on the sensor.
-cpu.value = 12
-list.sensors = [cpu]
-guard list.previewSensors.isEmpty && list.historyValues.isEmpty else {
-    print("FAIL: unavailable power entered preview history")
-    exit(1)
+func check(_ ok: Bool, line: Int = #line) {
+    if !ok { print("FAIL: sensor preview at line \(line)"); exit(1) }
 }
 
-cpu.powerUnavailable = false
-for watts in [0.0, 12.0] {
-    cpu.value = watts
+func sample(_ watts: Double?) {
+    // A missing interval can leave the previous numeric reading on the sensor.
+    if let watts { cpu.value = watts }
+    cpu.powerUnavailable = watts == nil
     list.sensors = [cpu]
-    guard list.historyValues[cpu.key] == watts / 100 else {
-        print("FAIL: lost a valid power reading")
+    guard let row = list.previewSensors.first, row.key == cpu.key else {
+        print("FAIL: missing power removed the selected sensor")
         exit(1)
     }
+    let point = reading.update(row, at: Date())
+    let expected = watts.map { $0 / 100 }
+    check(reading.value == watts && point?.value == expected && list.historyValues[cpu.key] == expected)
 }
-print("Sensor preview passed for unavailable, zero and resumed power")
+
+sample(nil)
+check(reading.minimum == nil && reading.maximum == nil)
+sample(12)
+let peak = reading.format(reading.maximum)
+sample(nil)
+check(reading.format(reading.value) == "—" && peak != "—" && reading.format(reading.maximum) == peak)
+sample(0)
+check(reading.minimum == 0 && reading.maximum == 12)
+check(reading.history.snapshot().compactMap { $0?.value } == [0.12, 0])
+print("Sensor preview preserved missing, peak and zero power across live and database samples")

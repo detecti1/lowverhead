@@ -130,10 +130,9 @@ internal class Preview: PreviewWrapper {
             self.latestUsage = sensors
             for sensor in sensors {
                 let reading = self.readings[sensor.key] ?? SensorReading(sensor)
-                let sample = DoubleValue(sensor.previewValue / 100, at: date)
-                reading.update(sensor, sample: sample)
+                let sample = reading.update(sensor, at: date)
                 self.readings[sensor.key] = reading
-                if sensor.key == self.selectedSensor {
+                if sensor.key == self.selectedSensor, let sample {
                     self.chartHistory.append(sample)
                 }
             }
@@ -273,34 +272,41 @@ private struct ReadingGroup {
     var title: String { localizedString(self.type.rawValue) }
 }
 
-private final class SensorReading: Equatable {
+final class SensorReading: Equatable {
     private(set) var sensor: Sensor_p
-    private(set) var minimum: Double
-    private(set) var maximum: Double
+    private(set) var minimum: Double?
+    private(set) var maximum: Double?
     let history = LineChartData(capacity: 600)
     
-    var value: Double { self.sensor.previewValue }
+    var value: Double? { self.sensor.previewValue }
     
     init(_ sensor: Sensor_p) {
         self.sensor = sensor
-        self.minimum = sensor.previewValue
-        self.maximum = sensor.previewValue
     }
     
     static func == (lhs: SensorReading, rhs: SensorReading) -> Bool {
         lhs === rhs
     }
     
-    func update(_ sensor: Sensor_p, sample: DoubleValue) {
+    func update(_ sensor: Sensor_p, at date: Date) -> DoubleValue? {
         self.sensor = sensor
-        self.minimum = min(self.minimum, self.value)
-        self.maximum = max(self.maximum, self.value)
+        guard let value = self.value else { return nil }
+        self.minimum = min(self.minimum ?? value, value)
+        self.maximum = max(self.maximum ?? value, value)
+        let sample = DoubleValue(value / 100, at: date)
         self.history.append(sample)
+        return sample
     }
     
-    func format(_ value: Double) -> String {
+    func format(_ value: Double?) -> String {
+        guard let value else { return "—" }
         if self.sensor.type == .fan { return "\(Int(value.rounded()))%" }
         var sensor = self.sensor
+        // A missing current sample does not invalidate extrema or tooltip values.
+        if var power = sensor as? Sensor, power.powerUnavailable == true {
+            power.powerUnavailable = false
+            sensor = power
+        }
         sensor.value = value
         return sensor.formattedPopupValue
     }
@@ -429,7 +435,9 @@ private class SensorListView: NSStackView, NSTableViewDataSource, NSTableViewDel
             if let column = self.sortColumn {
                 let key = [\SensorReading.minimum, \SensorReading.maximum, \SensorReading.value][column]
                 readings.sort {
-                    self.ascending ? $0[keyPath: key] < $1[keyPath: key] : $0[keyPath: key] > $1[keyPath: key]
+                    guard let lhs = $0[keyPath: key] else { return false }
+                    guard let rhs = $1[keyPath: key] else { return true }
+                    return self.ascending ? lhs < rhs : lhs > rhs
                 }
             }
             rows.append(.group(group.type))
