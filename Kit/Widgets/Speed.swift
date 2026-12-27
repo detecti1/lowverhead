@@ -91,7 +91,7 @@ public class SpeedWidget: WidgetWrapper {
     }
     
     public init(title: String, config: NSDictionary?, preview: Bool = false) {
-        self.styleOption = title == "Network" ? MenubarStyle(module: title, type: .speed) : nil
+        self.styleOption = MenubarStyle(module: title, type: .speed, preview: preview, config: config)
         let widgetTitle: String = title
         if self.styleOption?.enabled == true { self.icon = "arrows" }
         if config != nil {
@@ -384,20 +384,16 @@ public class SpeedWidget: WidgetWrapper {
                 rowWidth = max(rowWidth, max(input.size().width, output.size().width).rounded(.up) + (Constants.Widget.margin.x*2))
             }
             
-            var rect = CGRect(x: Constants.Widget.margin.x + x, y: inputY, width: rowWidth - (Constants.Widget.margin.x*2), height: rowHeight)
             if compact {
-                MenuText.draw(input, x: rect.minX, width: rect.width, height: self.frame.height, top: inputY > outputY)
+                MenuText.draw(input, x: x, width: rowWidth, height: self.frame.height, top: inputY > outputY)
+                MenuText.draw(output, x: x, width: rowWidth, height: self.frame.height, top: outputY > inputY)
             } else {
+                var rect = CGRect(x: Constants.Widget.margin.x + x, y: inputY, width: rowWidth - (Constants.Widget.margin.x*2), height: rowHeight)
                 input.draw(with: rect)
-            }
-            
-            rect = CGRect(x: Constants.Widget.margin.x + x, y: outputY, width: rowWidth - (Constants.Widget.margin.x*2), height: rowHeight)
-            if compact {
-                MenuText.draw(output, x: rect.minX, width: rect.width, height: self.frame.height, top: outputY > inputY)
-            } else {
+                rect.origin.y = outputY
                 output.draw(with: rect)
             }
-            
+
             width += rowWidth
         }
         
@@ -518,7 +514,9 @@ public class SpeedWidget: WidgetWrapper {
             guard let self else { return }
             if !Store.shared.exist(key: "\(self.title)_\(self.type.rawValue)_icon") {
                 self.icon = self.styleOption?.enabled == true ? "arrows" : "dots"
-                pictogram?.selectItem(at: pictogram?.menu?.indexOfItem(withRepresentedObject: self.icon) ?? -1)
+                if let item = pictogram?.itemArray.first(where: { $0.representedObject as? String == self.icon }) {
+                    pictogram?.select(item)
+                }
             }
             self.redraw()
         }

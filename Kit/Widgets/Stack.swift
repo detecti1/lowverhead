@@ -53,7 +53,7 @@ public class StackWidget: WidgetWrapper {
     }
     
     public init(title: String, config: NSDictionary?, preview: Bool = false) {
-        self.styleOption = title == "Sensors" ? MenubarStyle(module: title, type: .stack) : nil
+        self.styleOption = MenubarStyle(module: title, type: .stack, preview: preview, config: config)
         self.fitToContent = config?["Fit to content"] as? Bool ?? false
         if let config, preview {
             if let previewConfig = config["Preview"] as? NSDictionary {
@@ -210,9 +210,10 @@ public class StackWidget: WidgetWrapper {
         let compact = self.styleOption?.enabled == true
         let key = "two|\(compact)|\(monospacedFontState)|\(alignment.rawValue)"
         let attributes: () -> [NSAttributedString.Key: Any] = {
-            let font: NSFont = compact ? (monospacedFontState ? MenuText.digits : MenuText.font) : monospacedFontState
-                ? NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .light)
-                : NSFont.systemFont(ofSize: 10, weight: .light)
+            let weight: NSFont.Weight = compact ? .regular : .light
+            let font = monospacedFontState
+                ? NSFont.monospacedDigitSystemFont(ofSize: 10, weight: weight)
+                : NSFont.systemFont(ofSize: 10, weight: weight)
             let style = NSMutableParagraphStyle()
             style.alignment = alignment
             return [

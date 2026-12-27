@@ -46,9 +46,7 @@ public class PieChart: WidgetWrapper {
         
         self.canDrawConcurrently = true
         
-        if title == "RAM" {
-            self.chart.styleOption = MenubarStyle(module: title, type: .pieChart)
-        }
+        self.chart.styleOption = MenubarStyle(module: title, type: .pieChart, preview: preview, config: config)
         if preview {
             if self.title == "CPU" {
                 self.chart.setSegments([

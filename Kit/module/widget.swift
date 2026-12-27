@@ -37,7 +37,7 @@ public enum widget_t: String {
         return SWidget(self, defaultWidget: defaultWidget, module: module, item: item, image: self.previewImage(module: module, config: widgetConfig, icon: icon))
     }
     
-    private func newView(module: String, config widgetConfig: NSDictionary, icon: NSImage?, preview: Bool) -> widget_p? {
+    func newView(module: String, config widgetConfig: NSDictionary, icon: NSImage?, preview: Bool) -> widget_p? {
         switch self {
         case .mini:
             return Mini(title: module, config: widgetConfig, preview: preview)

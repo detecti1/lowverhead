@@ -62,7 +62,7 @@ public class BarChart: WidgetWrapper {
             }
         }
         
-        self.styleOption = title == "CPU" ? MenubarStyle(module: title, type: .barChart) : nil
+        self.styleOption = MenubarStyle(module: title, type: .barChart, preview: preview, config: config)
         super.init(.barChart, title: widgetTitle, frame: CGRect(
             x: Constants.Widget.margin.x,
             y: Constants.Widget.margin.y,
@@ -288,14 +288,14 @@ public class BarChart: WidgetWrapper {
         )
         self.frameSettingsView = frame
         if let styleOption {
-            let update = { [weak self, weak box, weak frame] in
+            box.isEnabled = !styleOption.enabled
+            frame.isEnabled = !styleOption.enabled
+            styleOption.addSwitch(to: view) { [weak self, weak box, weak frame] in
                 let active = self?.styleOption?.enabled == true
                 box?.isEnabled = !active
                 frame?.isEnabled = !active
                 self?.redraw()
             }
-            styleOption.addSwitch(to: view, changed: update)
-            update()
         }
         
         view.addArrangedSubview(PreferencesSection([
