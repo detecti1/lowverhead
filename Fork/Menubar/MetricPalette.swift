@@ -17,12 +17,19 @@ public enum MetricPalette {
     public static let efficiency = teal
     public static let performance = pink
     public static let superCore = blue
-    public static let system = pink
-    public static let user = blue
     public static let appMemory = blue
     public static let wired = pink
     public static let compressed = yellow
     public static let upload = pink
     public static let download = blue
     public static let history = blue
+
+    // The former “Lowverhead” menu item saved a preset key even when restoring
+    // the default. Retire only those exact choices before CPU views read them.
+    public static func retireCPULoadPresets() {
+        let presets = ["CPU_systemColor": pink, "CPU_userColor": blue, "CPU_chartColor": blue]
+        for (key, preset) in presets where Store.shared.string(key: key, defaultValue: "") == preset.key {
+            Store.shared.remove(key)
+        }
+    }
 }

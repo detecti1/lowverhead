@@ -50,8 +50,8 @@ public class PieChart: WidgetWrapper {
         if preview {
             if self.title == "CPU" {
                 self.chart.setSegments([
-                    ColorValue(0.16, color: MetricPalette.system.additional as? NSColor),
-                    ColorValue(0.28, color: MetricPalette.user.additional as? NSColor)
+                    ColorValue(0.16, color: NSColor.systemRed),
+                    ColorValue(0.28, color: NSColor.systemBlue)
                 ])
             } else if self.title == "RAM" {
                 self.chart.setSegments([

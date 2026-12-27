@@ -81,13 +81,13 @@ internal class Popup: PopupWrapper {
     private var lineChartScale: Scale = .none
     private var lineChartFixedScale: Double = 1
     
-    private var systemColorState: SColor = MetricPalette.system
+    private var systemColorState: SColor = .secondRed
     private var systemColor: NSColor { self.systemColorState.additional as? NSColor ?? NSColor.systemRed }
-    private var userColorState: SColor = MetricPalette.user
+    private var userColorState: SColor = .secondBlue
     private var userColor: NSColor { self.userColorState.additional as? NSColor ?? NSColor.systemBlue }
     private var idleColorState: SColor = .lightGray
     private var idleColor: NSColor { self.idleColorState.additional as? NSColor ?? NSColor.lightGray }
-    private var chartColorState: SColor = MetricPalette.history
+    private var chartColorState: SColor = .systemAccent
     private var chartColor: NSColor { self.chartColorState.additional as? NSColor ?? NSColor.systemBlue }
     private var eCoresColorState: SColor = MetricPalette.efficiency
     private var eCoresColor: NSColor { self.eCoresColorState.additional as? NSColor ?? NSColor.systemTeal }
@@ -570,12 +570,12 @@ internal class Popup: PopupWrapper {
         view.addArrangedSubview(PreferencesSection([
             PreferencesRow(localizedString("System color"), component: self.colorSelectView(
                 action: #selector(self.toggleSystemColor),
-                items: [MetricPalette.system] + SColor.allColors,
+                items: SColor.allColors,
                 selected: self.systemColorState.key
             )),
             PreferencesRow(localizedString("User color"), component: self.colorSelectView(
                 action: #selector(self.toggleUserColor),
-                items: [MetricPalette.user] + SColor.allColors,
+                items: SColor.allColors,
                 selected: self.userColorState.key
             )),
             PreferencesRow(localizedString("Idle color"), component: self.colorSelectView(
@@ -611,7 +611,7 @@ internal class Popup: PopupWrapper {
         self.chartPrefSection = PreferencesSection([
             PreferencesRow(localizedString("Chart color"), component: self.colorSelectView(
                 action: #selector(self.toggleChartColor),
-                items: [MetricPalette.history] + SColor.allColors,
+                items: SColor.allColors,
                 selected: self.chartColorState.key
             )),
             PreferencesRow(localizedString("Chart history"), component: self.selectView(

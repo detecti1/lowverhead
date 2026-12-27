@@ -24,13 +24,13 @@ internal class Preview: PreviewWrapper {
     private var initializedFrequency: Bool = false
     private var initializedProcesses: Bool = false
     
-    private var systemColorState: SColor = MetricPalette.system
+    private var systemColorState: SColor = .secondRed
     private var systemColor: NSColor { self.systemColorState.additional as? NSColor ?? NSColor.systemRed }
-    private var userColorState: SColor = MetricPalette.user
+    private var userColorState: SColor = .secondBlue
     private var userColor: NSColor { self.userColorState.additional as? NSColor ?? NSColor.systemBlue }
     private var idleColorState: SColor = .lightGray
     private var idleColor: NSColor { self.idleColorState.additional as? NSColor ?? NSColor.lightGray }
-    private var chartColorState: SColor = MetricPalette.history
+    private var chartColorState: SColor = .systemAccent
     private var chartColor: NSColor { self.chartColorState.additional as? NSColor ?? NSColor.systemBlue }
     
     private var eCoresColor: NSColor {
@@ -87,10 +87,10 @@ internal class Preview: PreviewWrapper {
     }
     
     public override func loadContent() {
-        self.systemColorState = SColor.fromString(Store.shared.string(key: "CPU_systemColor", defaultValue: MetricPalette.system.key))
-        self.userColorState = SColor.fromString(Store.shared.string(key: "CPU_userColor", defaultValue: MetricPalette.user.key))
+        self.systemColorState = SColor.fromString(Store.shared.string(key: "CPU_systemColor", defaultValue: SColor.secondRed.key))
+        self.userColorState = SColor.fromString(Store.shared.string(key: "CPU_userColor", defaultValue: SColor.secondBlue.key))
         self.idleColorState = SColor.fromString(Store.shared.string(key: "CPU_idleColor", defaultValue: SColor.lightGray.key))
-        self.chartColorState = SColor.fromString(Store.shared.string(key: "CPU_chartColor", defaultValue: MetricPalette.history.key))
+        self.chartColorState = SColor.fromString(Store.shared.string(key: "CPU_chartColor", defaultValue: SColor.systemAccent.key))
         self.addArrangedSubview(PreferencesSection([self.totalView()]))
         
         self.historyControl = PreviewHistoryControl(self.module, reader: LoadReader.self) { [weak self] history in

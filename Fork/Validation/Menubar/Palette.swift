@@ -57,34 +57,56 @@ private func panels() -> [PopupWrapper] {
 
 func checkPalette() throws {
     for module in ["CPU", "RAM", "Network"] { Store.shared.set(key: module + "_processes", value: 0) }
+    checkCPULoadDefaults()
     try capturePanels(panels(), dark: true, name: "panels-dark")
     try capturePanels(panels(), dark: false, name: "panels-light")
     try checkClusters()
     try checkOverrides()
 }
 
-private func pickers(_ view: NSView) -> [NSPopUpButton] {
+private func checkCPULoadDefaults() {
+    let defaults = ["secondRed", "secondBlue", "lightGray", "lowverhead.teal",
+                    "lowverhead.pink", "lowverhead.blue", "system"]
+    func selections() -> [String] {
+        let popup = StatsCPU.Popup(.CPU)
+        return pickers(popup.settings()!, allColors: true).compactMap { $0.selectedItem?.representedObject as? String }
+    }
+    precondition(selections() == defaults)
+    let legacy = ["CPU_systemColor": "lowverhead.pink", "CPU_userColor": "lowverhead.blue",
+                  "CPU_chartColor": "lowverhead.blue"]
+    for (key, value) in legacy { Store.shared.set(key: key, value: value) }
+    MetricPalette.retireCPULoadPresets()
+    precondition(legacy.keys.allSatisfy { !Store.shared.exist(key: $0) })
+    precondition(selections() == defaults)
+}
+
+private func pickers(_ view: NSView, allColors: Bool = false) -> [NSPopUpButton] {
     if let picker = view as? NSPopUpButton, picker.itemArray.contains(where: {
-        ($0.representedObject as? String)?.hasPrefix("lowverhead.") == true
+        guard let key = $0.representedObject as? String else { return false }
+        return allColors ? key == "secondRed" : key.hasPrefix("lowverhead.")
     }) { return [picker] }
-    return view.subviews.flatMap(pickers)
+    return view.subviews.flatMap { pickers($0, allColors: allColors) }
 }
 
 private func checkOverrides() throws {
     let cpuKey = "CPU_pCoresColor", ramKey = "RAM_wiredColor", netKey = "Network_uploadColor"
     let custom = SColor.custom(NSColor(deviceRed: 0.52, green: 0.88, blue: 0.32, alpha: 1))
-    let overrides = [cpuKey: custom, ramKey: SColor.secondOrange, netKey: SColor.secondGreen,
+    let overrides = ["CPU_systemColor": SColor.secondPurple, "CPU_userColor": SColor.custom(.cyan),
+                     "CPU_chartColor": SColor.secondOrange, cpuKey: custom, ramKey: SColor.secondOrange, netKey: SColor.secondGreen,
                      "Network_speed_uploadColor": SColor.monochrome, "Network_network_chart_downloadColor": SColor.indigo]
     for (key, value) in overrides {
         precondition(!Store.shared.exist(key: key))
         Store.shared.set(key: key, value: value.key)
     }
     defer { for key in overrides.keys { Store.shared.remove(key) } }
+    MetricPalette.retireCPULoadPresets()
     let popups = panels()
     let views = popups.map { $0.settings()! } + [SpeedWidget(title: "Network", config: nil).settings(),
                                               NetworkChart(title: "Network", config: nil).settings()]
+    let cpuColors = pickers(views[0], allColors: true).compactMap { $0.selectedItem?.representedObject as? String }
+    precondition(cpuColors == ["secondPurple", "custom", "lightGray", "lowverhead.teal", "custom", "lowverhead.blue", "secondOrange"])
     let expected = [
-        ["lowverhead.pink", "lowverhead.blue", "lowverhead.teal", "custom", "lowverhead.blue", "lowverhead.blue"],
+        ["lowverhead.teal", "custom", "lowverhead.blue"],
         ["lowverhead.blue", "secondOrange", "lowverhead.yellow", "lowverhead.blue"],
         ["lowverhead.blue", "secondGreen"],
         ["lowverhead.blue", "monochrome"],
@@ -102,7 +124,7 @@ private func checkOverrides() throws {
         precondition(Store.shared.string(key: key, defaultValue: "") == value.key)
     }
     // Restore one color via the actual popup control and keep the other overrides.
-    let picker = pickers(views[0])[3]
+    let picker = pickers(views[0])[1]
     picker.selectItem(at: 0)
     precondition(picker.sendAction(picker.action, to: picker.target))
     precondition(Store.shared.string(key: cpuKey, defaultValue: "") == MetricPalette.performance.key)

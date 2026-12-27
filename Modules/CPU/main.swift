@@ -82,7 +82,7 @@ public class CPU: Module {
         Store.shared.bool(key: "\(self.config.name)_clustersGroup", defaultValue: false)
     }
     private var systemColor: NSColor {
-        let color = MetricPalette.system
+        let color = SColor.secondRed
         let key = Store.shared.string(key: "\(self.config.name)_systemColor", defaultValue: color.key)
         if let c = SColor.fromString(key).additional as? NSColor {
             return c
@@ -90,7 +90,7 @@ public class CPU: Module {
         return color.additional as! NSColor
     }
     private var userColor: NSColor {
-        let color = MetricPalette.user
+        let color = SColor.secondBlue
         let key = Store.shared.string(key: "\(self.config.name)_userColor", defaultValue: color.key)
         if let c = SColor.fromString(key).additional as? NSColor {
             return c
@@ -128,6 +128,7 @@ public class CPU: Module {
     }
     
     public init() {
+        MetricPalette.retireCPULoadPresets()
         self.settingsView = Settings(.CPU)
         self.popupView = Popup(.CPU)
         self.portalView = Portal(.CPU, height: 120)

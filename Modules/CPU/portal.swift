@@ -25,10 +25,10 @@ public class Portal: PortalWrapper {
     private var sCoresField: NSTextField? = nil
     
     private var systemColor: NSColor {
-        SColor.fromString(Store.shared.string(key: "\(self.name)_systemColor", defaultValue: MetricPalette.system.key)).additional as! NSColor
+        SColor.fromString(Store.shared.string(key: "\(self.name)_systemColor", defaultValue: SColor.secondRed.key)).additional as! NSColor
     }
     private var userColor: NSColor {
-        SColor.fromString(Store.shared.string(key: "\(self.name)_userColor", defaultValue: MetricPalette.user.key)).additional as! NSColor
+        SColor.fromString(Store.shared.string(key: "\(self.name)_userColor", defaultValue: SColor.secondBlue.key)).additional as! NSColor
     }
     private var idleColor: NSColor {
         SColor.fromString(Store.shared.string(key: "\(self.name)_idleColor", defaultValue: SColor.lightGray.key)).additional as! NSColor
