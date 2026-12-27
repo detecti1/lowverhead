@@ -2,7 +2,7 @@ import Darwin
 
 public struct ProcessUsage: Codable, Sendable, Equatable {
     public let pid: Int32
-    /// Physical footprint in bytes for RAM, or percent of one core for CPU.
+    /// Physical footprint in bytes for RAM, percent of one core for CPU, or top POWER for Battery.
     public let usage: Double
 
     fileprivate static func higher(_ lhs: Self, _ rhs: Self) -> Bool {
@@ -23,11 +23,13 @@ public struct DiskUsage: Codable, Sendable, Equatable {
     }
 }
 
-private let secondsPerTick: Double = {
+private let timebase: mach_timebase_info_data_t = {
     var info = mach_timebase_info_data_t()
     mach_timebase_info(&info)
-    return Double(info.numer) / Double(info.denom) / 1e9
+    return info
 }()
+
+private let secondsPerTick = Double(timebase.numer) / Double(timebase.denom) / 1e9
 
 extension ProcessSnapshot {
     package func requireComplete() throws {
@@ -53,6 +55,33 @@ extension ProcessSnapshot {
             return ProcessUsage(pid: pid, usage: percent)
         }
         return Array(rows.sorted(by: ProcessUsage.higher).prefix(max(limit, 0)))
+    }
+
+    public func power(since previous: ProcessSnapshot, limit: Int) throws -> [ProcessUsage] {
+        try requireComplete()
+        try previous.requireComplete()
+        guard limit > 0 else { return [] }
+        guard timestampNS > previous.timestampNS else { return [] }
+        let elapsedUS = (timestampNS - previous.timestampNS) / 1_000
+        guard elapsedUS > 0 else { return [] }
+
+        // Apple top-144 uses two different units: top.c selects by CPU ns + 500 per
+        // platform idle wake, while power.c charges 500 µs per wake for display.
+        let candidates = try samples.map { pid, sample -> (key: UInt64, row: ProcessUsage) in
+            guard pid != 0, let old = previous.samples[pid], old.start == sample.start else {
+                return (0, ProcessUsage(pid: pid, usage: 0))
+            }
+            guard sample.cpuTicks >= old.cpuTicks, sample.idleWakeups >= old.idleWakeups else {
+                throw CollectorError.scanFailed
+            }
+            let cpuNS = (sample.cpuTicks - old.cpuTicks) * UInt64(timebase.numer) / UInt64(timebase.denom)
+            let wakeCharge = (sample.idleWakeups - old.idleWakeups) * 500
+            let tenths = (cpuNS / 1_000 + wakeCharge) * 1_000 / elapsedUS
+            return (cpuNS + wakeCharge, ProcessUsage(pid: pid, usage: Double(tenths) / 10))
+        }
+        // top defaults to descending PID for ties. Battery then sorts just the selected rows.
+        return candidates.sorted { ($0.key, $0.row.pid) > ($1.key, $1.row.pid) }
+            .prefix(limit).map(\.row).sorted { $0.usage > $1.usage }
     }
 
     public func disk(since previous: ProcessSnapshot, limit: Int) throws -> [DiskUsage] {

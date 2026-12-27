@@ -2,13 +2,13 @@ import XCTest
 @testable import Collector
 
 private func sample(owner: Int32 = 1, start: UInt64 = 1, time: UInt64 = 10, cpu: UInt64 = 10,
-                    ram: UInt64 = 0, read: UInt64 = 1, write: UInt64 = 1) -> ProcessSample {
+                    ram: UInt64 = 0, read: UInt64 = 1, write: UInt64 = 1, wakes: UInt64 = 0) -> ProcessSample {
     ProcessSample(responsiblePID: owner, start: start, timestamp: time, cpuTicks: cpu,
-                  footprint: ram, bytesRead: read, bytesWritten: write)
+                  footprint: ram, bytesRead: read, bytesWritten: write, idleWakeups: wakes)
 }
 
-private func snapshot(_ samples: [Int32: ProcessSample], denied: Int = 0, failed: Int = 0) -> ProcessSnapshot {
-    ProcessSnapshot(samples: samples, denied: denied, exited: 0, failed: failed)
+private func snapshot(_ samples: [Int32: ProcessSample], denied: Int = 0, failed: Int = 0, ns: UInt64 = 1) -> ProcessSnapshot {
+    ProcessSnapshot(timestampNS: ns, samples: samples, denied: denied, exited: 0, failed: failed)
 }
 
 final class CollectorTests: XCTestCase {
@@ -42,6 +42,30 @@ final class CollectorTests: XCTestCase {
         XCTAssertEqual(first.elapsedSeconds / last.elapsedSeconds, 3, accuracy: 1e-9)
     }
 
+    func testPowerSelectsBeforeSortingDisplayedTenths() throws {
+        var ratio = mach_timebase_info_data_t()
+        mach_timebase_info(&ratio)
+        func ticks(_ ns: UInt64) -> UInt64 {
+            ns * UInt64(ratio.denom) / UInt64(ratio.numer)
+        }
+        let old = snapshot([0: sample(), 1: sample(wakes: 70), 2: sample(), 3: sample(), 4: sample()])
+        let new = snapshot([0: sample(cpu: ticks(900_000_000)),
+                            1: sample(cpu: 10 + ticks(40_900_000), wakes: 110),
+                            2: sample(cpu: 10 + ticks(50_000_000)),
+                            3: sample(cpu: 10 + ticks(40_910_000)),
+                            4: sample(start: 2, cpu: ticks(800_000_000)),
+                            5: sample(cpu: ticks(700_000_000))], ns: 1_000_000_001)
+        XCTAssertEqual(try new.power(since: old, limit: 1), [ProcessUsage(pid: 2, usage: 5)])
+        XCTAssertEqual(try new.power(since: old, limit: 2), [
+            ProcessUsage(pid: 1, usage: 6), ProcessUsage(pid: 2, usage: 5)
+        ])
+        let all = try new.power(since: old, limit: 8)
+        XCTAssertEqual(all.map(\.pid), [1, 2, 3, 5, 4, 0])
+        XCTAssertEqual(all.map(\.usage), [6, 5, 4, 0, 0, 0])
+        XCTAssertEqual(try new.power(since: new, limit: 1), [])
+        XCTAssertThrowsError(try snapshot([1: sample(wakes: 69)], ns: 2_000).power(since: old, limit: 1))
+    }
+
     func testMissingReusedAndInvalidSamples() throws {
         let old = snapshot([1: sample(), 2: sample(), 3: sample(), 4: sample()])
         let new = snapshot([2: sample(start: 2, time: 20, read: 9),
@@ -64,6 +88,7 @@ final class CollectorTests: XCTestCase {
             }
             for (old, new) in [(bad, good), (good, bad)] {
                 XCTAssertThrowsError(try new.cpu(since: old, limit: 1)) { XCTAssertEqual($0 as? CollectorError, error) }
+                XCTAssertThrowsError(try new.power(since: old, limit: 1)) { XCTAssertEqual($0 as? CollectorError, error) }
                 XCTAssertThrowsError(try new.disk(since: old, limit: 1)) { XCTAssertEqual($0 as? CollectorError, error) }
             }
         }

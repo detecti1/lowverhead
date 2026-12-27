@@ -43,7 +43,7 @@ final class TransportTests: XCTestCase {
         let token = UUID()
         var time = 0.0
         let rankings = Rankings(source: SnapshotSource {
-            ProcessSnapshot(samples: [:], denied: time == 0 ? 1 : 0, exited: 0, failed: time == 1 ? 1 : 0)
+            ProcessSnapshot(timestampNS: UInt64(time * 1e9), samples: [:], denied: time == 0 ? 1 : 0, exited: 0, failed: time == 1 ? 1 : 0)
         }, now: { time })
         guard case .permissionDenied = rankings.handle(.cpu(token: token, limit: 1)) else { return XCTFail() }
         time = 1
@@ -62,8 +62,8 @@ final class TransportTests: XCTestCase {
             scans += 1
             let usage = ProcessSample(responsiblePID: 1, start: 1, timestamp: UInt64(scans * 10),
                                       cpuTicks: UInt64(scans * 5), footprint: 32,
-                                      bytesRead: 0, bytesWritten: UInt64(scans))
-            return ProcessSnapshot(samples: [1: usage], denied: 0, exited: 0, failed: 0)
+                                      bytesRead: 0, bytesWritten: UInt64(scans), idleWakeups: UInt64(scans * 10))
+            return ProcessSnapshot(timestampNS: UInt64(time * 1e9), samples: [1: usage], denied: 0, exited: 0, failed: 0)
         }, now: { time })
         let cpu = Request.cpu(token: token, limit: 1)
         let disk = Request.disk(token: token, limit: 1)

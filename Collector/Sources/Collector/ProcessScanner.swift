@@ -9,10 +9,12 @@ public struct ProcessSample: Codable, Sendable, Equatable {
     public let responsiblePID: Int32
     /// All three times use Mach absolute time units.
     public let start, timestamp, cpuTicks: UInt64
-    public let footprint, bytesRead, bytesWritten: UInt64
+    public let footprint, bytesRead, bytesWritten, idleWakeups: UInt64
 }
 
 public struct ProcessSnapshot: Codable, Sendable, Equatable {
+    /// Like top, POWER uses one monotonic timestamp per scan.
+    public let timestampNS: UInt64
     public let samples: [Int32: ProcessSample]
     public let denied, exited, failed: Int
 
@@ -29,6 +31,7 @@ public enum ProcessScanner {
     }()
 
     public static func scan() throws -> ProcessSnapshot {
+        let timestampNS = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)
         let count = proc_listallpids(nil, 0)
         guard count > 0 else { throw CollectorError.scanFailed }
         // Allow the process list to grow between the sizing call and enumeration.
@@ -62,9 +65,9 @@ public enum ProcessScanner {
                 start: usage.ri_proc_start_abstime, timestamp: timestamp,
                 cpuTicks: usage.ri_user_time + usage.ri_system_time,
                 footprint: usage.ri_phys_footprint, bytesRead: usage.ri_diskio_bytesread,
-                bytesWritten: usage.ri_diskio_byteswritten
+                bytesWritten: usage.ri_diskio_byteswritten, idleWakeups: usage.ri_pkg_idle_wkups
             )
         }
-        return ProcessSnapshot(samples: samples, denied: denied, exited: exited, failed: failed)
+        return ProcessSnapshot(timestampNS: timestampNS, samples: samples, denied: denied, exited: exited, failed: failed)
     }
 }
