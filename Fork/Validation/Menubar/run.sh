@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+out=$(cd "${1:?Pass the Output directory of build.sh HEAD test}" && pwd -P)
+products="$out/DerivedData/Build/Products/Release"
+cd "$(dirname "$0")"
+work=$(mktemp -d "$out/menubar.XXXXXXXX")
+bundle="$work/Preview.app/Contents"
+mkdir -p "$work/home/Library" "$bundle/MacOS"
+plutil -create xml1 "$bundle/Info.plist"
+plutil -insert CFBundleIdentifier -string "local.lowverhead.preview.$(uuidgen)" "$bundle/Info.plist"
+plutil -insert CFBundleExecutable -string Preview "$bundle/Info.plist"
+plutil -insert LSUIElement -bool true "$bundle/Info.plist"
+xcrun swiftc -O -module-cache-path "$out/Modules" -F "$products" -Xcc -I"$out/source/Kit/lldb" \
+  -Xlinker -rpath -Xlinker "$products" main.swift -o "$bundle/MacOS/Preview"
+cd "$work"
+CFFIXED_USER_HOME="$work/home" "$bundle/MacOS/Preview" "$out/source"
+echo "Preview: $work"

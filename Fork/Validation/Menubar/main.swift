@@ -1,0 +1,144 @@
+import AppKit
+import Kit
+
+_ = NSApplication.shared
+NSApp.setActivationPolicy(.prohibited)
+
+func flush() {
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.025))
+}
+
+func styleSwitch(in view: NSView) -> NSSwitch? {
+    if let control = view as? NSSwitch, control.identifier?.rawValue.hasPrefix("Lowverhead.") == true {
+        return control
+    }
+    for child in view.subviews {
+        if let control = styleSwitch(in: child) { return control }
+    }
+    return nil
+}
+
+func widgets() -> [WidgetWrapper] {
+    let modules: [(String, widget_t)] = [("CPU", .barChart), ("Sensors", .stack), ("RAM", .pieChart), ("Net", .speed)]
+    return modules.map { directory, type in
+        let config = NSDictionary(contentsOfFile: "\(CommandLine.arguments[1])/Modules/\(directory)/config.plist")!
+        let widget = type.new(module: config["Name"] as! String, config: config["Widgets"] as! NSDictionary, defaultWidget: type)!
+        return widget.item as! WidgetWrapper
+    }
+}
+
+func update(_ items: [WidgetWrapper], low: Bool = false) {
+    (items[0] as! BarChart).setValue([[ColorValue(low ? 0.02 : 0.68)], [ColorValue(low ? 0 : 0.32)]])
+    (items[1] as! StackWidget).setValues([Stack_t(key: "CPU", value: low ? "100°" : "44°"), Stack_t(key: "GPU", value: "39°")])
+    (items[2] as! PieChart).setValue([ColorValue(0.35, color: .systemBlue), ColorValue(0.10, color: .systemOrange),
+                                      ColorValue(0.13, color: .systemPink)])
+    (items[3] as! SpeedWidget).setValue(input: low ? 1_234_567_890 : 193_000, output: low ? 0 : 36_000)
+    flush()
+}
+
+func bitmap2x(_ size: CGSize) -> NSBitmapImageRep {
+    let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2),
+        bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+    bitmap.size = size
+    return bitmap
+}
+
+func capture(_ name: String, items: [WidgetWrapper], dark: Bool) throws -> Data {
+    let frame = NSRect(x: 0, y: 0, width: 264, height: 32)
+    let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+    window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+    let view = window.contentView!
+    view.wantsLayer = true
+    view.layer?.backgroundColor = NSColor(srgbRed: dark ? 0.15 : 0.94, green: dark ? 0.16 : 0.94,
+                                         blue: dark ? 0.18 : 0.95, alpha: 1).cgColor
+    for widget in items { view.addSubview(widget) }
+
+    func render() -> NSBitmapImageRep {
+        let bitmap = bitmap2x(frame.size)
+        let total = items.reduce(CGFloat(0)) { $0 + $1.frame.width } + 12 * CGFloat(items.count - 1)
+        var x = floor((frame.width - total) / 2)
+        for widget in items {
+            widget.setFrameOrigin(NSPoint(x: x, y: (frame.height - widget.frame.height) / 2))
+            x += widget.frame.width + 12
+        }
+        view.cacheDisplay(in: frame, to: bitmap)
+        return bitmap
+    }
+    _ = render()
+    flush()
+    let bitmap = render()
+    precondition(items.allSatisfy { frame.contains($0.frame) })
+    let data = bitmap.representation(using: .png, properties: [:])!
+    try data.write(to: URL(fileURLWithPath: name + ".png"))
+    print(name, items.map { $0.frame.width })
+    for widget in items { widget.removeFromSuperview() }
+    return data
+}
+
+// Capture the same option rows that the settings window embeds.
+func captureSettings(_ settings: [NSView]) throws {
+    let frame = NSRect(x: 0, y: 0, width: 360, height: 224)
+    let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+    window.appearance = NSAppearance(named: .darkAqua)
+    let view = window.contentView!
+    view.wantsLayer = true
+    view.layer?.backgroundColor = NSColor(white: 0.15, alpha: 1).cgColor
+    for (i, container) in settings.enumerated() {
+        let section = (container as! NSStackView).arrangedSubviews[0]
+        section.removeFromSuperview()
+        view.addSubview(section)
+        NSLayoutConstraint.activate([
+            section.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 10),
+            section.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -10),
+            section.topAnchor.constraint(equalTo: view.topAnchor, constant: CGFloat(i * 54 + 6))
+        ])
+    }
+    let bitmap = bitmap2x(frame.size)
+    for _ in 0..<2 {
+        view.layoutSubtreeIfNeeded()
+        view.cacheDisplay(in: frame, to: bitmap)
+        flush()
+    }
+    try bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "settings.png"))
+}
+
+let items = widgets()
+update(items)
+let original = try capture("default", items: items, dark: true)
+let settings = items.map { $0.settings() }
+let switches = settings.compactMap { styleSwitch(in: $0) }
+precondition(switches.count == 4 && switches.allSatisfy { $0.state == .off })
+for control in switches { control.performClick(nil) }
+flush()
+let styled = try capture("dark", items: items, dark: true)
+precondition(original != styled)
+_ = try capture("light", items: items, dark: false)
+try captureSettings(widgets().map { $0.settings() })
+let restored = widgets()
+precondition(restored.allSatisfy { styleSwitch(in: $0.settings())?.state == .on })
+update(restored)
+let persisted = try capture("persisted", items: restored, dark: true)
+precondition(styled == persisted)
+Store.shared.set(key: "Network_speedUnit", value: SizeUnit.KB.key)
+update(restored, low: true)
+_ = try capture("long", items: restored, dark: true)
+precondition(restored[3].frame.width > items[3].frame.width)
+Store.shared.remove("Network_speedUnit")
+Store.shared.set(key: "Network_speed_icon", value: "arrows")
+Store.shared.set(key: "Network_speed_displayValue", value: "io")
+Store.shared.set(key: "Network_speed_iconAlignment", value: "right")
+Store.shared.set(key: "Network_speed_units", value: false)
+Store.shared.set(key: "RAM_pie_chart_monochrome", value: true)
+let custom = widgets()
+update(custom)
+_ = try capture("custom", items: custom, dark: false)
+precondition(custom[3].frame.width < items[3].frame.width)
+Store.shared.remove("Network_speed_icon")
+for control in switches { control.performClick(nil) }
+flush()
+let reverted = try capture("reverted", items: items, dark: true)
+precondition(original == reverted)
+for other in [BarChart(title: "GPU", config: nil), PieChart(title: "Disk", config: nil),
+              StackWidget(title: "Clock", config: nil), SpeedWidget(title: "Disk", config: nil)] as [WidgetWrapper] {
+    precondition(styleSwitch(in: other.settings()) == nil)
+}
