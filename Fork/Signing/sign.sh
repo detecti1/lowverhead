@@ -8,9 +8,11 @@ identity=$2
 app="$product/Lowverhead.app"
 # Sign inside out. embed.sh records the public signing identity in Info.plist.
 sign=(codesign --force --sign "$identity" --options runtime --timestamp=none)
+if [[ $# == 3 ]]; then sign+=(--keychain "$3"); fi
 for component in "$app"/Contents/Frameworks/*.framework "$app/Contents/Library/LoginItems/LaunchAtLogin.app"; do
   "${sign[@]}" "$component"
 done
+"${sign[@]}" --identifier local.lowverhead.collector "$product/LowverheadCollector"
 CollectorHelper/embed.sh "$product" "$identity"
 codesign --verify --strict "$app/Contents/Helpers/LowverheadCollector"
 "${sign[@]}" --entitlements "$product/Stats.entitlements" "$app"
