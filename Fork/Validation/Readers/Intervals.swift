@@ -1,5 +1,5 @@
 import AppKit
-import Kit
+@testable import Kit
 @testable import StatsCPU
 @testable import StatsGPU
 @testable import StatsRAM
@@ -68,10 +68,7 @@ func checkIntervals() {
 
     let stack = StackWidget(title: "Sensors", config: nil)
     func stackChange(_ values: [Stack_t], _ expected: Bool) {
-        stack.needsDisplay = false
-        stack.setValues(values)
-        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.025))
-        if stack.needsDisplay != expected { errors.append("stack redraw expected \(expected)") }
+        if stack.applyValues(values) != expected { errors.append("stack redraw expected \(expected)") }
     }
     let rows = [Stack_t(key: "A", value: "1"), Stack_t(key: "B", value: "2")]
     stackChange(rows, true)

@@ -246,35 +246,39 @@ public class StackWidget: WidgetWrapper {
     
     public func setValues(_ values: [Stack_t]) {
         DispatchQueue.main.async(execute: {
-            var reload = false
-            let changed = self.queue.sync { () -> Bool in
-                // Keep the user's order when a reader reports the same keys in a different order.
-                var next = self.values
-                for item in values {
-                    if let index = next.firstIndex(where: { $0.key == item.key }) {
-                        if next[index].label != item.label { reload = true }
-                        next[index] = item
-                    } else {
-                        reload = true
-                        next.append(item)
-                    }
-                }
-                next.removeAll { old in !values.contains { $0.key == old.key } }
-                if next.count != self.values.count { reload = true }
-                if reload {
-                    next.sort { $0.index < $1.index }
-                } else if zip(next, self.values).allSatisfy({ $0.value == $1.value }) {
-                    return false
-                }
-                self.values = next
-                return true
-            }
-            guard changed else { return }
-            if reload { self.orderTableView.update() }
-            self.needsDisplay = true
+            if self.applyValues(values) { self.needsDisplay = true }
         })
     }
-    
+
+    // Called on the main queue. The return value drives AppKit invalidation.
+    internal func applyValues(_ values: [Stack_t]) -> Bool {
+        var reload = false
+        let changed = self.queue.sync { () -> Bool in
+            // Keep the user's order when a reader reports the same keys in a different order.
+            var next = self.values
+            for item in values {
+                if let index = next.firstIndex(where: { $0.key == item.key }) {
+                    if next[index].label != item.label { reload = true }
+                    next[index] = item
+                } else {
+                    reload = true
+                    next.append(item)
+                }
+            }
+            next.removeAll { old in !values.contains { $0.key == old.key } }
+            if next.count != self.values.count { reload = true }
+            if reload {
+                next.sort { $0.index < $1.index }
+            } else if zip(next, self.values).allSatisfy({ $0.value == $1.value }) {
+                return false
+            }
+            self.values = next
+            return true
+        }
+        if reload { self.orderTableView.update() }
+        return changed
+    }
+
     // MARK: - Settings
     
     public override func settings() -> NSView {
