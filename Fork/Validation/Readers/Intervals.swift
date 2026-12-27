@@ -133,6 +133,7 @@ func checkIntervals() {
         reader(.disk, StatsDisk.ProcessReader(.disk), 1)
         reader(.disk, StatsDisk.SMARTReader(.disk), imported ? 60 : 30)
         reader(.network, StatsNet.UsageReader(.network), 1)
+        reader(.network, StatsNet.ProcessReader(.network), 1)
         reader(.network, StatsNet.ConnectivityReader(.network), imported ? 30 : 1)
         reader(.clock, StatsClock.ClockReader(.clock), 1)
         reader(.battery, StatsBattery.UsageReader(.battery), imported ? 2 : 5)
@@ -142,5 +143,5 @@ func checkIntervals() {
         fputs(errors.joined(separator: "\n") + "\n", stderr)
         exit(1)
     }
-    print("Passed fresh and imported intervals for 6 settings panels and 17 readers")
+    print("Passed fresh and imported intervals for 6 settings panels and 18 readers")
 }

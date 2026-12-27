@@ -104,8 +104,8 @@ enum CollectorSetup {
     }
 
     private static var explanation: String {
-        text("CPU, memory and disk rankings need a read-only system service. macOS will request administrator approval. The service starts on demand and accepts Lowverhead builds signed with your local certificate for your account only. You can remove it in Settings.",
-             "CPU、内存和磁盘排行需要只读系统服务。macOS 会请求管理员授权。服务按需启动，仅允许当前账户使用本机证书签名的 Lowverhead，可在设置中卸载。")
+        text("CPU, memory, disk, battery and network rankings and process-based traffic totals need a read-only system service. macOS will request administrator approval. The service starts on demand and accepts Lowverhead builds signed with your local certificate for your account only. You can remove it in Settings.",
+             "CPU、内存、磁盘、电池、网络排行及按进程汇总的流量需要只读系统服务。macOS 会请求管理员授权。服务按需启动，仅允许当前账户使用本机证书签名的 Lowverhead，可在设置中卸载。")
     }
 
     static func prepare() -> Bool {

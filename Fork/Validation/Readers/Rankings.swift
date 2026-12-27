@@ -4,6 +4,7 @@ import Foundation
 @testable import StatsRAM
 @testable import StatsDisk
 @testable import StatsBattery
+@testable import StatsNet
 
 private func require(_ condition: Bool, _ reason: String) {
     guard condition else { fputs("Ranking regression: \(reason)\n", stderr); exit(1) }
@@ -82,6 +83,7 @@ func checkRankings() {
     }
     check(StatsCPU.ProcessReader(.CPU), .CPU) { $0.usage == 27.5 && $0.pid == 123 }
     check(StatsRAM.ProcessReader(.RAM), .RAM) { $0.usage == 27.5 && $0.name == "fixture" }
+    check(StatsNet.ProcessReader(.network), .network) { $0.download == 17 && $0.upload == 29 && $0.pid == 123 }
     let battery = StatsBattery.ProcessReader(.battery)
     require(battery.popup && !battery.preview, "Battery ranking visibility")
     check(battery, .battery) { $0.usage == 27.5 && $0.pid == 123 }
