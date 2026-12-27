@@ -116,6 +116,8 @@ public class DB {
             }
         }
         
+        // Keep pruning the in-memory history even when both stores are unavailable.
+        self.startHistoryTimer()
         print("ERROR INITIALIZE DB")
     }
     
@@ -271,6 +273,7 @@ public class DB {
     
     private func persistHistory() {
         self.cleanupHistory()
+        guard self.lldb != nil else { return }
         var values: [String: [HistoryBucket]] = [:]
         
         for (key, list) in self.historyBuckets {
