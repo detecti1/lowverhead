@@ -13,7 +13,10 @@ import Cocoa
 
 public class SpeedWidget: WidgetWrapper {
     private let styleOption: MenubarStyle?
-    private var icon: String = "dots"
+    private var selectedIcon: String?
+    private var icon: String {
+        selectedIcon ?? (self.modeState == "twoRows" && self.styleOption?.enabled == true ? "arrows" : "dots")
+    }
     private var valueState: Bool = true
     private var unitsState: Bool = true
     private var monochromeState: Bool = false
@@ -46,6 +49,7 @@ public class SpeedWidget: WidgetWrapper {
     private var valueColorView: NSPopUpButton? = nil
     private var valueAlignmentView: NSPopUpButton? = nil
     private var iconAlignmentView: NSPopUpButton? = nil
+    private weak var pictogramView: NSPopUpButton?
     private var iconColorView: NSPopUpButton? = nil
     private var displayModeView: NSPopUpButton? = nil
     
@@ -93,13 +97,12 @@ public class SpeedWidget: WidgetWrapper {
     public init(title: String, config: NSDictionary?, preview: Bool = false) {
         self.styleOption = MenubarStyle(module: title, type: .speed, preview: preview, config: config)
         let widgetTitle: String = title
-        if self.styleOption?.enabled == true { self.icon = "arrows" }
         if config != nil {
             if let symbols = config!["Symbols"] as? NSDictionary {
                 if let i = symbols["Input"] as? String { self.symbols.input = i }
                 if let o = symbols["Output"] as? String { self.symbols.output = o }
             }
-            if let icon = config!["Icon"] as? String { self.icon = icon }
+            if let icon = config!["Icon"] as? String { self.selectedIcon = icon }
             if let words = config!["Words"] as? NSDictionary {
                 if let i = words["Input"] as? String { self.words.input = i }
                 if let o = words["Output"] as? String { self.words.output = o }
@@ -116,7 +119,8 @@ public class SpeedWidget: WidgetWrapper {
         
         if !preview {
             self.valueState = Store.shared.bool(key: "\(self.title)_\(self.type.rawValue)_value", defaultValue: self.valueState)
-            self.icon = Store.shared.string(key: "\(self.title)_\(self.type.rawValue)_icon", defaultValue: self.icon)
+            let savedIcon = Store.shared.string(key: "\(self.title)_\(self.type.rawValue)_icon", defaultValue: "")
+            if !savedIcon.isEmpty { self.selectedIcon = savedIcon }
             self.unitsState = Store.shared.bool(key: "\(self.title)_\(self.type.rawValue)_units", defaultValue: self.unitsState)
             self.monochromeState = Store.shared.bool(key: "\(self.title)_\(self.type.rawValue)_monochrome", defaultValue: self.monochromeState)
             self.valueColorState = Store.shared.string(key: "\(self.title)_\(self.type.rawValue)_valueColor", defaultValue: self.valueColorState)
@@ -372,18 +376,20 @@ public class SpeedWidget: WidgetWrapper {
             let inputY: CGFloat = self.displayValueState == "io" ? rowHeight + 1 : 1
             let outputY: CGFloat = self.displayValueState == "io" ? 1 : rowHeight + 1
             
-            let input = NSAttributedString.init(
-                string: Units(bytes: self.inputValue).getReadableSpeed(base: self.base, unit: self.speedUnit, omitUnits: !self.unitsState),
+            let unit = self.speedUnit
+            let base = self.base
+            let input = NSAttributedString(
+                string: Units(bytes: self.inputValue).getReadableSpeed(base: base, unit: unit, omitUnits: !self.unitsState),
                 attributes: inputStringAttributes
             )
-            let output = NSAttributedString.init(
-                string: Units(bytes: self.outputValue).getReadableSpeed(base: self.base, unit: self.speedUnit, omitUnits: !self.unitsState),
+            let output = NSAttributedString(
+                string: Units(bytes: self.outputValue).getReadableSpeed(base: base, unit: unit, omitUnits: !self.unitsState),
                 attributes: outputStringAttributes
             )
-            if compact || self.speedUnit != NetworkSpeedUnitAuto {
+            if compact || unit != NetworkSpeedUnitAuto {
                 rowWidth = max(rowWidth, max(input.size().width, output.size().width).rounded(.up) + (Constants.Widget.margin.x*2))
             }
-            
+
             if compact {
                 MenuText.draw(input, x: x, width: rowWidth, height: self.frame.height, top: inputY > outputY)
                 MenuText.draw(output, x: x, width: rowWidth, height: self.frame.height, top: outputY > inputY)
@@ -510,15 +516,10 @@ public class SpeedWidget: WidgetWrapper {
         let view = SettingsContainerView()
         
         let pictogram = self.selectView(action: #selector(self.toggleIcon), items: SpeedPictogram, selected: self.icon)
-        self.styleOption?.addSwitch(to: view) { [weak self, weak pictogram] in
-            guard let self else { return }
-            if !Store.shared.exist(key: "\(self.title)_\(self.type.rawValue)_icon") {
-                self.icon = self.styleOption?.enabled == true ? "arrows" : "dots"
-                if let item = pictogram?.itemArray.first(where: { $0.representedObject as? String == self.icon }) {
-                    pictogram?.select(item)
-                }
-            }
-            self.redraw()
+        self.pictogramView = pictogram
+        self.styleOption?.addSwitch(to: view) { [weak self] in
+            self?.updatePictogram()
+            self?.redraw()
         }
 
         let valueAlignment = self.selectView(
@@ -615,6 +616,13 @@ public class SpeedWidget: WidgetWrapper {
         return view
     }
     
+    private func updatePictogram() {
+        guard self.selectedIcon == nil, let view = self.pictogramView else { return }
+        if let item = view.itemArray.first(where: { $0.representedObject as? String == self.icon }) {
+            view.select(item)
+        }
+    }
+
     @objc private func changeDisplayValue(_ sender: NSMenuItem) {
         guard let key = sender.representedObject as? String else { return }
         self.displayValueState = key
@@ -622,6 +630,7 @@ public class SpeedWidget: WidgetWrapper {
         if key.count == 1 {
             if self.modeState != "oneRow" {
                 self.modeState = "oneRow"
+                self.updatePictogram()
                 Store.shared.set(key: "\(self.title)_\(self.type.rawValue)_mode", value: self.modeState)
             }
             self.displayModeView?.selectItem(at: 0)
@@ -635,6 +644,7 @@ public class SpeedWidget: WidgetWrapper {
     @objc private func changeDisplayMode(_ sender: NSMenuItem) {
         guard let key = sender.representedObject as? String else { return }
         self.modeState = key
+        self.updatePictogram()
         Store.shared.set(key: "\(self.title)_\(self.type.rawValue)_mode", value: key)
         self.display()
     }
@@ -656,7 +666,7 @@ public class SpeedWidget: WidgetWrapper {
     
     @objc private func toggleIcon(_ sender: NSMenuItem) {
         guard let key = sender.representedObject as? String else { return }
-        self.icon = key
+        self.selectedIcon = key
         self.iconColorView?.isEnabled = self.icon != "none"
         self.iconAlignmentView?.isEnabled = self.icon != "none"
         Store.shared.set(key: "\(self.title)_\(self.type.rawValue)_icon", value: key)
