@@ -25,6 +25,10 @@ final class CollectorTests: XCTestCase {
         XCTAssertEqual(try scan.ram(combined: true, limit: 1), [ProcessUsage(pid: 1, usage: 9)])
         XCTAssertEqual(try scan.ram(combined: false, limit: 1), [ProcessUsage(pid: 3, usage: 8)])
         XCTAssertEqual(try scan.ram(combined: true, limit: 0), [])
+        let tied = snapshot([9: sample(ram: 5), 2: sample(ram: 5), 0: sample()])
+        XCTAssertEqual(try tied.ram(combined: false, limit: 2).map(\.pid), [2, 9])
+        XCTAssertEqual(try tied.ram(combined: false, limit: 15).map(\.pid), [2, 9, 0])
+        XCTAssertEqual(try tied.ram(combined: false, limit: 0), [])
     }
 
     func testPerProcessIntervalsAndDiskOrdering() throws {

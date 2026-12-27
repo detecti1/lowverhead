@@ -40,11 +40,16 @@ extension ProcessSnapshot {
     public func ram(combined: Bool, limit: Int) throws -> [ProcessUsage] {
         try requireComplete()
         guard limit > 0 else { return [] }
-        var totals = [Int32: Double](minimumCapacity: samples.count)
-        for (pid, sample) in samples {
-            totals[combined ? sample.responsiblePID : pid, default: 0] += Double(sample.footprint)
+        let rows: [ProcessUsage]
+        if combined {
+            var totals = [Int32: Double](minimumCapacity: samples.count)
+            for sample in samples.values {
+                totals[sample.responsiblePID, default: 0] += Double(sample.footprint)
+            }
+            rows = totals.map { ProcessUsage(pid: $0.key, usage: $0.value) }
+        } else {
+            rows = samples.map { ProcessUsage(pid: $0.key, usage: Double($0.value.footprint)) }
         }
-        let rows = totals.map { ProcessUsage(pid: $0.key, usage: $0.value) }
         return Array(rows.sorted(by: ProcessUsage.higher).prefix(limit))
     }
 
