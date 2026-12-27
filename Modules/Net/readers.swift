@@ -167,7 +167,7 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
         return nil
     }
     
-    private var reader: String {
+    static var reader: String {
         get { Store.shared.string(key: "Network_reader", defaultValue: "interface") }
     }
     
@@ -229,7 +229,6 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
                 let usage = self.variablesQueue.sync {
                     self.previousCounters = nil
                     self._usage.reset()
-                    self._usage.processBandwidthUnavailable = self.reader == "interface" ? nil : true
                     return self._usage
                 }
                 self.callback(usage)
@@ -247,8 +246,7 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
         
         if var usage = self.value {
             usage.raddr = Network_addr()
-            usage.bandwidth = Bandwidth()
-            usage.processBandwidthUnavailable = self.reader == "interface" ? nil : true
+            usage.resetBandwidth()
             self.value = usage
             self.usage = usage
         }
@@ -270,8 +268,7 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
         self.variablesQueue.sync {
             if restarting {
                 self.previousCounters = nil
-                self._usage.bandwidth = Bandwidth()
-                self._usage.processBandwidthUnavailable = self.reader == "interface" ? nil : true
+                self._usage.resetBandwidth()
             }
             self._usage.wifiLocationAuthorization = nil
         }
@@ -297,7 +294,7 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
         self.checkUsageReset()
         
         let interfaceID = self.interfaceID
-        let reader = self.reader
+        let reader = Self.reader
         let sourceChanged = interfaceID != self.lastInterfaceID || reader != self.lastReader
         self.lastReader = reader
         if interfaceID != self.lastInterfaceID {

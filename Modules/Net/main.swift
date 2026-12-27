@@ -98,8 +98,13 @@ public struct Network_Usage: Codable, RemoteType, HistoryValues {
         return ["upload": Double(self.bandwidth.upload), "download": Double(self.bandwidth.download)]
     }
     
-    mutating func reset() {
+    mutating func resetBandwidth() {
         self.bandwidth = Bandwidth()
+        self.processBandwidthUnavailable = UsageReader.reader == "interface" ? nil : true
+    }
+
+    mutating func reset() {
+        self.resetBandwidth()
         
         self.laddr = Network_addr()
         self.raddr = Network_addr()
@@ -193,7 +198,7 @@ public class Network: Module {
             guard let self, var value else { return }
             // The reader replays its saved snapshot during initialization.
             if self.usageReader == nil {
-                value.bandwidth = Bandwidth()
+                value.resetBandwidth()
                 value.raddr = Network_addr()
             }
             self.usageCallback(value)

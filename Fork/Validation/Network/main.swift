@@ -123,6 +123,15 @@ check(usage.usage.total.download == 34)
 // or attribute a failed sample to the regular interface's counters.
 store.set(key: "Network_interface", value: "lo0")
 store.set(key: "Network_reader", value: "process")
+var replay: Network_Usage?
+let restored = UsageReader(.network) { value in
+    guard var value else { return }
+    value.resetBandwidth()
+    replay = value
+}
+check(replay?.historyValues.isEmpty == true, "Saved process counters yielded a zero on launch")
+check(restored.usage.historyValues.isEmpty && restored.usage.total.download == 34)
+restored.terminate()
 usage.read()
 check(usage.usage.processBandwidthUnavailable == true && usage.usage.total.download == 34)
 check(usage.usage.historyValues.isEmpty, "Missing process data entered history as zero")
@@ -158,6 +167,8 @@ check(traffic.usage.historyValues == ["upload": 0, "download": 0], "Lost the fir
 traffic.active = false
 traffic.terminate()
 store.set(key: "Network_reader", value: "interface")
+replay?.resetBandwidth()
+check(replay?.historyValues == ["upload": 0, "download": 0], "Interface inherited missing process traffic")
 usage.read()
 check(usage.usage.processBandwidthUnavailable == nil && usage.usage.bandwidth.download == 0)
 check(usage.usage.historyValues == ["upload": 0, "download": 0], "Valid zero was dropped")
