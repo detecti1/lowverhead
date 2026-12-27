@@ -22,28 +22,40 @@ package enum Request {
     case ram(combined: Bool, limit: Int)
     case cpu(token: UUID, limit: Int)
     case disk(token: UUID, limit: Int)
+    case power(token: UUID, limit: Int)
 
-    private enum Operation: Int64 { case ping = 1, ram, cpu, disk }
+    // Keep the original opcodes for existing clients. Old daemons reject the new
+    // ping, so app setup offers Repair before relying on the POWER operation.
+    private enum Operation: Int64 { case legacyPing = 1, ram, cpu, disk, power, pingWithPower }
     package static let limits = 1...15
 
     package var message: xpc_object_t {
         let object = xpc_dictionary_create_empty()
-        let operation: Operation
-        switch self {
-        case .ping:
-            operation = .ping
-        case let .ram(combined, limit):
-            operation = .ram
-            xpc_dictionary_set_bool(object, "combined", combined)
-            xpc_dictionary_set_int64(object, "limit", Int64(limit))
-        case let .cpu(token, limit), let .disk(token, limit):
-            if case .cpu = self { operation = .cpu } else { operation = .disk }
+        func delta(_ token: UUID, _ limit: Int) {
             withUnsafePointer(to: token.uuid) {
                 $0.withMemoryRebound(to: UInt8.self, capacity: 16) {
                     xpc_dictionary_set_uuid(object, "token", $0)
                 }
             }
             xpc_dictionary_set_int64(object, "limit", Int64(limit))
+        }
+        let operation: Operation
+        switch self {
+        case .ping:
+            operation = .pingWithPower
+        case let .ram(combined, limit):
+            operation = .ram
+            xpc_dictionary_set_bool(object, "combined", combined)
+            xpc_dictionary_set_int64(object, "limit", Int64(limit))
+        case let .cpu(token, limit):
+            operation = .cpu
+            delta(token, limit)
+        case let .disk(token, limit):
+            operation = .disk
+            delta(token, limit)
+        case let .power(token, limit):
+            operation = .power
+            delta(token, limit)
         }
         xpc_dictionary_set_int64(object, "v1", operation.rawValue)
         return object
@@ -53,7 +65,7 @@ package enum Request {
         guard xpc_get_type(object) == XPC_TYPE_DICTIONARY,
               let operation = Operation(rawValue: xpc_dictionary_get_int64(object, "v1")) else { return nil }
         let count = xpc_dictionary_get_count(object)
-        if operation == .ping {
+        if operation == .legacyPing || operation == .pingWithPower {
             guard count == 1 else { return nil }
             self = .ping
             return
@@ -67,14 +79,19 @@ package enum Request {
         } else {
             guard let bytes = xpc_dictionary_get_uuid(object, "token") else { return nil }
             let token = NSUUID(uuidBytes: bytes) as UUID
-            self = operation == .cpu ? .cpu(token: token, limit: limit) : .disk(token: token, limit: limit)
+            switch operation {
+            case .cpu: self = .cpu(token: token, limit: limit)
+            case .disk: self = .disk(token: token, limit: limit)
+            case .power: self = .power(token: token, limit: limit)
+            default: return nil
+            }
         }
     }
 }
 
 package enum Reply: Codable {
     case pong, invalidRequest, untrusted, warmingUp, permissionDenied, scanFailed
-    case ram([ProcessUsage]), cpu([ProcessUsage]), disk([DiskUsage])
+    case ram([ProcessUsage]), cpu([ProcessUsage]), disk([DiskUsage]), power([ProcessUsage])
 
     private static let capacity = 4096
 

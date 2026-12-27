@@ -29,23 +29,27 @@ case "scan":
     do {
         try client.ping()
         expect(.invalidRequest) { _ = try client.ram(combined: false, limit: 16) }
-        let cpu = UUID(), disk = UUID()
+        let cpu = UUID(), disk = UUID(), power = UUID()
         do {
             let ram = try client.ram(combined: true, limit: 8)
             guard !ram.isEmpty, ram.count <= 8 else { fail("Invalid memory ranking") }
         } catch CollectorClientError.permissionDenied {
             expect(.permissionDenied) { _ = try client.cpu(token: cpu, limit: 8) }
             expect(.permissionDenied) { _ = try client.disk(token: disk, limit: 8) }
-            print("Permission denied, all three rankings withheld")
+            expect(.permissionDenied) { _ = try client.power(token: power, limit: 8) }
+            print("Permission denied, all four rankings withheld")
             exit(0)
         }
         expect(.warmingUp) { _ = try client.cpu(token: cpu, limit: 8) }
         expect(.warmingUp) { _ = try client.disk(token: disk, limit: 8) }
+        expect(.warmingUp) { _ = try client.power(token: power, limit: 8) }
         sleep(1)
         let usage = try client.cpu(token: cpu, limit: 8)
         let transfers = try client.disk(token: disk, limit: 8)
+        let battery = try client.power(token: power, limit: 8)
+        guard !battery.isEmpty, battery.count <= 8 else { fail("Invalid POWER ranking") }
         guard !usage.isEmpty, usage.count <= 8, transfers.count <= 8 else { fail("Invalid delta ranking") }
-        print("CPU rows=\(usage.count), disk rows=\(transfers.count)")
+        print("CPU rows=\(usage.count), disk rows=\(transfers.count), POWER rows=\(battery.count)")
     } catch { fail("Failed: \(error)") }
 default: exit(2)
 }

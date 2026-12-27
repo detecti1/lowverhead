@@ -19,15 +19,28 @@ final class TransportTests: XCTestCase {
         }
     }
 
+    func testPowerHandshakePreservesOldClientsAndDetectsOldDaemons() {
+        let legacy = xpc_dictionary_create_empty()
+        xpc_dictionary_set_int64(legacy, "v1", 1)
+        let current = Request.ping.message
+        XCTAssertFalse((1...4).contains(xpc_dictionary_get_int64(current, "v1")))
+        guard case .ping? = Request(legacy), case .ping? = Request(current) else { return XCTFail() }
+        let token = UUID()
+        XCTAssertEqual(xpc_dictionary_get_int64(Request.cpu(token: token, limit: 8).message, "v1"), 3)
+        XCTAssertEqual(xpc_dictionary_get_int64(Request.disk(token: token, limit: 8).message, "v1"), 4)
+    }
+
     func testStrictRequestFields() {
         let token = UUID()
         guard case .cpu(token, 15)? = Request(Request.cpu(token: token, limit: 15).message),
+              case .power(token, 8)? = Request(Request.power(token: token, limit: 8).message),
               case .disk(token, 1)? = Request(Request.disk(token: token, limit: 1).message),
               case .ram(true, 3)? = Request(Request.ram(combined: true, limit: 3).message) else {
             return XCTFail("Valid request rejected")
         }
         XCTAssertNil(Request(Request.cpu(token: token, limit: 16).message))
         XCTAssertNil(Request(Request.disk(token: token, limit: 0).message))
+        XCTAssertNil(Request(Request.power(token: token, limit: 16).message))
         let badRAM = Request.ram(combined: false, limit: 1).message
         xpc_dictionary_set_string(badRAM, "combined", "true")
         XCTAssertNil(Request(badRAM))
@@ -67,9 +80,11 @@ final class TransportTests: XCTestCase {
         }, now: { time })
         let cpu = Request.cpu(token: token, limit: 1)
         let disk = Request.disk(token: token, limit: 1)
+        let power = Request.power(token: token, limit: 1)
         guard case .pong = rankings.handle(.ping) else { return XCTFail() }
         XCTAssertEqual(scans, 0)
         guard case .warmingUp = rankings.handle(cpu), case .warmingUp = rankings.handle(disk),
+              case .warmingUp = rankings.handle(power),
               case .ram(let memory) = rankings.handle(.ram(combined: false, limit: 1)) else { return XCTFail() }
         XCTAssertEqual(memory.first?.usage, 32)
         XCTAssertEqual(scans, 1)
@@ -79,6 +94,8 @@ final class TransportTests: XCTestCase {
         time += 1
         guard case .disk(let transfers) = rankings.handle(disk),
               case .warmingUp = rankings.handle(.cpu(token: UUID(), limit: 1)) else { return XCTFail() }
+        guard case .power(let battery) = rankings.handle(power) else { return XCTFail() }
+        XCTAssertEqual(battery.first?.usage, 0.5)
         XCTAssertEqual(transfers.first?.write, 2)
         XCTAssertEqual(scans, 3)
         time += 181

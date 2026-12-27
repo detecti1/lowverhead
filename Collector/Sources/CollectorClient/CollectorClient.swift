@@ -37,6 +37,12 @@ public struct CollectorClient: Sendable {
         return rows
     }
 
+    public func power(token: UUID, limit: Int) throws -> [ProcessUsage] {
+        guard case let .power(rows) = try call(.power(token: token, limit: limit)), rows.count <= limit
+        else { throw CollectorClientError.invalidReply }
+        return rows
+    }
+
     public func disk(token: UUID, limit: Int) throws -> [DiskUsage] {
         guard case let .disk(rows) = try call(.disk(token: token, limit: limit)), rows.count <= limit
         else { throw CollectorClientError.invalidReply }

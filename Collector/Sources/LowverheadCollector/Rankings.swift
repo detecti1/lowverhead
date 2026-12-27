@@ -4,7 +4,7 @@ import Foundation
 
 final class Rankings {
     private enum Reader: Hashable {
-        case cpu(UUID), disk(UUID)
+        case cpu(UUID), disk(UUID), power(UUID)
     }
 
     private struct Reading {
@@ -36,6 +36,10 @@ final class Rankings {
                 let (current, previous) = try sample(for: .cpu(token))
                 guard let previous else { return .warmingUp }
                 return .cpu(try current.cpu(since: previous, limit: limit))
+            case let .power(token, limit):
+                let (current, previous) = try sample(for: .power(token))
+                guard let previous else { return .warmingUp }
+                return .power(try current.power(since: previous, limit: limit))
             case let .disk(token, limit):
                 let (current, previous) = try sample(for: .disk(token))
                 guard let previous else { return .warmingUp }
