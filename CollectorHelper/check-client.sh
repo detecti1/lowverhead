@@ -8,22 +8,34 @@ work=$(mktemp -d /private/tmp/lowverhead-client.XXXXXXXX)
 domain=gui/$EUID
 label=local.lowverhead.collector.$(uuidgen)
 job=$domain/$label
+unload() {
+    launchctl bootout "$job"
+    for attempt in {1..50}; do
+        if ! launchctl print "$job" >/dev/null 2>&1; then break; fi
+        sleep 0.1
+    done
+    if launchctl print "$job" >/dev/null 2>&1; then echo "Check $job and $work" >&2; exit 1; fi
+}
 cleanup() {
     if launchctl print "$job" >/dev/null 2>&1; then
         launchctl kill SIGCONT "$job" 2>/dev/null || true
-        launchctl bootout "$job"
-        for attempt in {1..50}; do
-            if ! launchctl print "$job" >/dev/null 2>&1; then break; fi
-            sleep 0.1
-        done
-        if launchctl print "$job" >/dev/null 2>&1; then echo "Check $job and $work" >&2; exit 1; fi
+        unload
         echo "Verified unload $job"
     fi
     rm -rf "$work"
 }
 trap cleanup EXIT
 trap 'exit 1' INT TERM HUP
-args=(--package-path ../Collector --scratch-path "$work/build" -c release)
+# Count accepted connections and dispatched messages only in the disposable service.
+# An unavailable reply or a timeout alone cannot establish that XPC blocked a sender.
+mkdir "$work/Collector"
+cp -R ../Collector/{Package.swift,Sources,Tests} "$work/Collector/"
+sed -i '' '/xpc_connection_activate(peer)/i\
+            print("peer"); fflush(stdout)
+ /guard trust.accepts(message, from: sender)/i\
+                print("request"); fflush(stdout)
+' "$work/Collector/Sources/LowverheadCollector/Service.swift"
+args=(--package-path "$work/Collector" -c release)
 swift build "${args[@]}" --product LowverheadCollector
 bin=$(swift build "${args[@]}" --show-bin-path)
 cp "$bin/LowverheadCollector" "$work/Service"
@@ -56,17 +68,21 @@ wrong=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 result=0
 "$work/Service" "$label" "$pin" "$((EUID + 1))" || result=$?
 [[ $result == 2 ]] || exit 1
-cat > "$work/job.plist" <<PLIST
+start_service() {
+    cat > "$work/job.plist" <<PLIST
 <plist version="1.0"><dict>
 <key>Label</key><string>$label</string>
 <key>ProgramArguments</key><array>
 <string>$work/Service</string><string>$label</string>
-<string>$pin</string><string>$EUID</string>
+<string>$1</string><string>$EUID</string>
 </array>
+<key>StandardOutPath</key><string>$work/events</string>
 <key>MachServices</key><dict><key>$label</key><true/></dict>
 </dict></plist>
 PLIST
-launchctl bootstrap "$domain" "$work/job.plist"
+    launchctl bootstrap "$domain" "$work/job.plist"
+}
+start_service "$pin"
 "$probe" "$label" "$pin" scan
 "$probe" "$label" "$wrong" reject
 # One process and one client across a stalled reply, recovery and service replacement.
@@ -79,7 +95,11 @@ request() {
     read -r -t 10 response <&4
     [[ $response == "$1" ]]
 }
+lines=$(wc -l < "$work/events")
 request parallel
+burst=$(tail -n "+$((lines + 1))" "$work/events")
+[[ $(grep -cx peer <<< "$burst") == 1 && $(grep -cx request <<< "$burst") == 16 ]]
+echo "16 concurrent requests used one connection"
 launchctl kill SIGSTOP "$job"
 request timeout
 launchctl kill SIGCONT "$job"
@@ -87,9 +107,12 @@ request ping
 launchctl kickstart -k "$job"
 request ping
 request parallel
+unload
+start_service "$pin"
+request ping
 exec 3>&- 4<&-
 wait "$client"
-echo "Same client recovered after timeout and restart"
+echo "Same client recovered after timeout, restart and re-registration"
 
 # Same leaf and identifier, different executable, same launchd job.
 build_probe -O
@@ -102,15 +125,39 @@ control="$work/Control.app/Contents/MacOS/Probe"
 service_pid() {
     launchctl print "$job" | sed -n 's/^[[:space:]]*pid = //p' | grep -Ex '[0-9]+'
 }
+expect_drop() {
+    local lines
+    lines=$(wc -l < "$work/events")
+    "$1" "$label" "$pin" dropped
+    [[ $(service_pid) == "$pid" ]]
+    [[ $(tail -n "+$((lines + 1))" "$work/events") == peer ]] || {
+        echo "Expected one peer and no dispatched request" >&2
+        tail -6 "$work/events" >&2
+        exit 1
+    }
+}
 pid=$(service_pid)
+grep -qx request "$work/events"
 echo changed > "$app/Contents/Resources/check"
 [[ $(cdhash "$app") == "$second" ]] || exit 1
 "$probe" "$label" "$pin" reject
 codesign -f -s "$pin" --options runtime --timestamp=none -i local.lowverhead.wrong "$app"
-"$probe" "$label" "$pin" dropped
+expect_drop "$probe"
 "$control" "$label" "$pin" scan
 [[ $(service_pid) == "$pid" ]]
 codesign -f -s - --options runtime -i local.lowverhead.app "$app"
-"$probe" "$label" "$pin" dropped
+expect_drop "$probe"
 "$control" "$label" "$pin" scan
 [[ $(service_pid) == "$pid" ]]
+
+# Reverse the pin mismatch too. Keep the real client, service and identifier signed
+# as before, and change only the leaf the temporary job requires from senders.
+unload
+label=local.lowverhead.collector.$(uuidgen)
+job=$domain/$label
+: > "$work/events"
+start_service "$wrong"
+launchctl kickstart "$job"
+pid=$(service_pid)
+expect_drop "$control"
+echo "Mismatched client pin rejected"
