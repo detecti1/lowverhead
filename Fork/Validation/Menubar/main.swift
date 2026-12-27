@@ -130,7 +130,22 @@ func checkDisplaySleep(expected: Data) throws {
     update(live, low: true)
     guard display.pendingCount == pending else { fail("widget requests accumulated during sleep") }
 
+    // Check wake invalidation before any forced drawing can mask a missed request.
+    final class Sentinel: NSView {
+        var requests = 0
+        override var needsDisplay: Bool {
+            get { super.needsDisplay }
+            set {
+                if newValue { requests += 1 }
+                super.needsDisplay = newValue
+            }
+        }
+    }
+    let sentinel = Sentinel(frame: .zero)
+    let beforeWake = sentinel.requests
+    guard display.deferDisplay(sentinel) else { fail("invalid sleep sentinel") }
     display.setAsleep(false)
+    guard sentinel.requests == beforeWake + 1 else { fail("wake did not invalidate the deferred view") }
     flush()
     guard display.pendingCount == 0 else { fail("pending requests after wake") }
     let after = try capture("after-wake", items: live, dark: true)
