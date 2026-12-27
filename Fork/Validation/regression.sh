@@ -88,7 +88,9 @@ step application_samples python3 -B Fork/Validation/Application/test_samples.py 
 step smc make test-smc
 step collector swift test --package-path Collector -c release
 step xctest_and_preview xctest_and_preview
+step network Fork/Validation/Network/run.sh "$out"/tmp/lowverhead-build.*/DerivedData/Build/Products/Release
 step unsigned_build unsigned_build
+step product python3 Fork/Validation/product.py "$out/unsigned/product"
 
 echo "SKIP optional diagnostics (run separately in a clean checkout)"
 echo "  python3 Fork/Build/branding.py scan"
