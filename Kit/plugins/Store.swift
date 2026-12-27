@@ -113,7 +113,10 @@ public class Store {
             "telemetry_id", "access_token", "refresh_token", "Clock_ntpSync", "Clock_ntpEnabled",
             "Network_connectivityEnabled", "Sensors_fanControl", "Sensors_speed", "Sensors_fansSync"
         ]
-        let localPrefixes = ["remote_", "updater_", "support_", "fan_", "Network_publicIP", "Network_notifications_publicIP"]
+        let localPrefixes = [
+            "remote_", "Remote_", "updater_", "support_", "fan_",
+            "Network_publicIP", "Network_notifications_publicIP"
+        ]
         return values.filter { key, _ in
             !localKeys.contains(key) && !key.hasSuffix("_system_stats") && !localPrefixes.contains(where: key.hasPrefix)
         }

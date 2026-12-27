@@ -34,6 +34,7 @@ let legacy = Store.portablePreferences([
     "Clock_ntpEnabled": true, "Clock_ntpServer": "localhost", "Clock_ntpSync": true,
     "Network_publicIP": true, "Network_notifications_publicIP_state": true,
     "access_token": "dummy", "remote_id": "dummy", "remote_control": true,
+    "Remote_machine_123": true, "Remote_state": true,
     "Sensors_fanControl": true, "fan_0_mode": 1, "update-interval": "silent",
     "setupProcess": true, "CPU_updateInterval": 3
 ])
