@@ -437,7 +437,12 @@ internal class Popup: PopupWrapper {
         var resized = false
         self.uploadValue = value.bandwidth.upload
         self.downloadValue = value.bandwidth.download
-        self.setUploadDownloadFields()
+        if value.processBandwidthUnavailable == true {
+            self.uploadRow?.setSpeed("—", unit: localizedString("Unavailable"))
+            self.downloadRow?.setSpeed("—", unit: localizedString("Unavailable"))
+        } else {
+            self.setUploadDownloadFields()
+        }
         
         self.totalUploadField?.stringValue = Units(bytes: value.total.upload).getReadableMemory()
         self.totalDownloadField?.stringValue = Units(bytes: value.total.download).getReadableMemory()
@@ -625,6 +630,7 @@ internal class Popup: PopupWrapper {
     }
     
     private func renderProcesses(_ list: [Network_Process]) {
+        self.processes?.showRankingStatus(.network)
         if list.count != self.processes?.count { self.processes?.clear() }
         
         for i in 0..<list.count {

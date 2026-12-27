@@ -320,6 +320,7 @@ internal class Preview: PreviewWrapper {
     private func renderProcesses(_ list: [Network_Process]) {
         guard (self.window?.isVisible ?? false) || !self.initializedProcesses, let view = self.processes else { return }
         
+        view.showRankingStatus(.network)
         for i in 0..<view.count {
             if list.indices.contains(i) {
                 let process = list[i]
@@ -350,8 +351,13 @@ internal class Preview: PreviewWrapper {
             let upload = Units(bytes: value.bandwidth.upload).getReadableTuple(base: self.base, unit: self.speedUnit)
             let download = Units(bytes: value.bandwidth.download).getReadableTuple(base: self.base, unit: self.speedUnit)
             
-            self.uploadRow?.setSpeed(upload.0, unit: upload.1)
-            self.downloadRow?.setSpeed(download.0, unit: download.1)
+            if value.processBandwidthUnavailable == true {
+                self.uploadRow?.setSpeed("—", unit: localizedString("Unavailable"))
+                self.downloadRow?.setSpeed("—", unit: localizedString("Unavailable"))
+            } else {
+                self.uploadRow?.setSpeed(upload.0, unit: upload.1)
+                self.downloadRow?.setSpeed(download.0, unit: download.1)
+            }
             
             self.totalUploadField?.stringValue = Units(bytes: value.total.upload).getReadableMemory()
             self.totalDownloadField?.stringValue = Units(bytes: value.total.download).getReadableMemory()

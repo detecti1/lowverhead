@@ -140,8 +140,13 @@ public class Portal: PortalWrapper {
             guard (self.window?.isVisible ?? false) || !self.initialized else { return }
             self.initialized = true
             
-            self.uploadField?.stringValue = Units(bytes: value.bandwidth.upload).getReadableSpeed(base: self.base, unit: self.speedUnit)
-            self.downloadField?.stringValue = Units(bytes: value.bandwidth.download).getReadableSpeed(base: self.base, unit: self.speedUnit)
+            if value.processBandwidthUnavailable == true {
+                self.uploadField?.stringValue = localizedString("Unavailable")
+                self.downloadField?.stringValue = localizedString("Unavailable")
+            } else {
+                self.uploadField?.stringValue = Units(bytes: value.bandwidth.upload).getReadableSpeed(base: self.base, unit: self.speedUnit)
+                self.downloadField?.stringValue = Units(bytes: value.bandwidth.download).getReadableSpeed(base: self.base, unit: self.speedUnit)
+            }
             
             if let chart = self.chart {
                 chart.setBase(self.base)

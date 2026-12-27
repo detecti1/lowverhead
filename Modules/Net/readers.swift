@@ -247,6 +247,7 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
         if var usage = self.value {
             usage.raddr = Network_addr()
             usage.bandwidth = Bandwidth()
+            usage.processBandwidthUnavailable = nil
             self.value = usage
             self.usage = usage
         }
@@ -333,6 +334,7 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
                 delta.upload /= 2
                 delta.download /= 2
             }
+            self._usage.processBandwidthUnavailable = reader != "interface" && current == nil ? true : nil
             self._usage.bandwidth = delta
             self._usage.status = reachable
             return self._usage
@@ -409,6 +411,7 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
     }
     
     private func readProcessBandwidth() -> Bandwidth? {
+        #if STATS_UPSTREAM
         guard let output = nettop() else { return nil }
         
         var totalUpload: Int64 = 0
@@ -431,6 +434,10 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
         }
         
         return foundCounters ? Bandwidth(upload: totalUpload, download: totalDownload) : nil
+        #else
+        guard let totals = try? RankingService.networkTotals(), totals.count > 0 else { return nil }
+        return Bandwidth(upload: totals.upload, download: totals.download)
+        #endif
     }
     
     private func requestDetails(_ interfaceID: String) {
@@ -759,6 +766,7 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
     }
 }
 
+#if STATS_UPSTREAM
 private func nettop() -> String? {
     return processList(
         path: "/usr/bin/nettop",
@@ -884,6 +892,16 @@ public class ProcessReader: Reader<[Network_Process]> {
         return rate >= Double(Int.max) ? Int.max : Int(rate)
     }
 }
+
+#else
+public class ProcessReader: NativeProcessReader<Network_Process> {
+    public init(_ module: ModuleType, callback: @escaping ([Network_Process]?) -> Void = { _ in }) {
+        super.init(module, convert: {
+            Network_Process(pid: $0.pid, name: $0.name, download: $0.read, upload: $0.write)
+        }, callback: callback)
+    }
+}
+#endif
 
 internal class ConnectivityReaderWrapper {
     weak var reader: ConnectivityReader?

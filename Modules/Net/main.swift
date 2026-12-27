@@ -78,6 +78,7 @@ enum WiFiLocationAuthorization: String, Codable {
 public struct Network_Usage: Codable, RemoteType, HistoryValues {
     var bandwidth: Bandwidth = Bandwidth()
     var total: Bandwidth = Bandwidth()
+    var processBandwidthUnavailable: Bool?
     var lastReset: Date? = Date()
     
     var laddr: Network_addr = Network_addr() // local ip
@@ -220,8 +221,10 @@ public class Network: Module {
         }
         
         self.settingsView.callback = { [weak self] in
-            self?.usageReader?.getDetails()
-            self?.usageReader?.read()
+            DispatchQueue.global(qos: .utility).async { [weak self] in
+                self?.usageReader?.getDetails()
+                self?.usageReader?.read()
+            }
         }
         self.settingsView.usageResetCallback = { [weak self] in
             self?.setUsageReset()

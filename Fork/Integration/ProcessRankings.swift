@@ -8,6 +8,10 @@ public enum RankingService {
 
     public static func ping() throws { try client.ping() }
 
+    public static func networkTotals() throws -> (count: Int, download: Int64, upload: Int64) {
+        try client.networkTotals()
+    }
+
     // The daemon returns only IDs and counters. Resolve display names locally for the visible rows.
     private static func name(_ pid: Int32) -> String {
         if pid == 0 { return "kernel_task" }
@@ -33,6 +37,11 @@ public enum RankingService {
     }
 
     fileprivate static func sample(_ module: ModuleType, token: UUID, limit: Int, combined: Bool) throws -> [Entry] {
+        if module == .network {
+            return try client.network(token: token, limit: limit).map { row in
+                Entry(pid: Int(row.pid), name: name(row.pid), usage: 0, read: row.download, write: row.upload)
+            }
+        }
         if module == .disk {
             return try client.disk(token: token, limit: limit).map { row in
                 func rate(_ bytes: Int) -> Int {
@@ -57,18 +66,20 @@ public enum RankingService {
     public static func verify() throws {
         try ping()
         let token = UUID()
-        for module in [ModuleType.CPU, .disk, .battery] {
+        for module in [ModuleType.CPU, .disk, .battery, .network] {
             do { _ = try sample(module, token: token, limit: 8, combined: false) }
             catch CollectorClientError.warmingUp { continue }
             throw CollectorClientError.invalidReply
         }
+        let totals = try networkTotals()
+        print("Network processes=\(totals.count) download=\(totals.download) upload=\(totals.upload)")
         for combined in [false, true] {
             let rows = try sample(.RAM, token: token, limit: 8, combined: combined)
             guard !rows.isEmpty else { throw CollectorClientError.scanFailed }
             print("RAM combined=\(combined) rows=\(rows.count)")
         }
         Thread.sleep(forTimeInterval: 1)
-        for module in [ModuleType.CPU, .disk, .battery] {
+        for module in [ModuleType.CPU, .disk, .battery, .network] {
             let rows = try sample(module, token: token, limit: 8, combined: false)
             print("\(module.stringValue) rows=\(rows.count)")
         }
@@ -87,6 +98,7 @@ open class NativeProcessReader<Row: Codable>: Reader<[Row]> {
     private let lockState = NSLock()
     private var token = UUID()
     private var pending = false
+    private var lastNetworkRequest: TimeInterval?
     internal var fetch = RankingService.sample
 
     public init(_ module: ModuleType, convert: @escaping (RankingService.Entry) -> Row,
@@ -97,8 +109,8 @@ open class NativeProcessReader<Row: Codable>: Reader<[Row]> {
         super.init(module, popup: true, preview: module != .battery)
         value = nil
         callbackHandler = callback
-        // Battery inherits Battery_updateInterval from Reader.initStoreValues.
-        if module == .battery { return }
+        // Both inherit their module's update interval from Reader.initStoreValues.
+        if module == .battery || module == .network { return }
         let interval = module == .disk ? ReaderIntervalDefaults.live :
             Store.shared.int(key: "\(module.stringValue)_updateTopInterval", defaultValue: ReaderIntervalDefaults.live)
         setInterval(max(1, interval))
@@ -130,6 +142,13 @@ open class NativeProcessReader<Row: Codable>: Reader<[Row]> {
     private func request(ifCurrent previous: UUID? = nil) {
         lockState.lock()
         guard active, !pending, previous == nil || previous == token else { lockState.unlock(); return }
+        if kind == .network {
+            let now = ProcessInfo.processInfo.systemUptime
+            if let lastNetworkRequest, now - lastNetworkRequest > 3 * (interval ?? Double(defaultInterval)) {
+                token = UUID()
+            }
+            lastNetworkRequest = now
+        }
         let generation = token
         pending = true
         lockState.unlock()
@@ -167,7 +186,7 @@ open class NativeProcessReader<Row: Codable>: Reader<[Row]> {
                 RankingService.status[self.kind] = state
                 self.value = rows
                 self.callbackHandler(rows)
-                if warmup && (self.interval ?? 1) > 1 {
+                if warmup && self.kind != .network && (self.interval ?? 1) > 1 {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.request(ifCurrent: generation) }
                 }
             }
