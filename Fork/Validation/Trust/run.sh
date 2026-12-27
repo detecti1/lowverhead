@@ -27,7 +27,22 @@ trap cleanup EXIT
 trap 'exit 1' INT TERM HUP
 mkdir "$work/Collector"
 cp -R Collector/{Package.swift,Sources,Tests} "$work/Collector/"
-python3 "$here/instrument.py" "$work/Collector"
+variant=${1:-trace}
+baseline=80a0a5a9a6f3d372ae683c20b313204999d6959c
+case "$variant" in
+    trace) python3 "$here/instrument.py" "$work/Collector" ;;
+    A|B|C|D)
+        # Swap only the two independent factors. Keep the probe and wire format fixed.
+        if [[ $variant == A || $variant == C ]]; then
+            git archive "$baseline" Collector/Sources/CollectorClient/CollectorClient.swift | tar -x -C "$work"
+        fi
+        if [[ $variant == A || $variant == B ]]; then
+            git archive "$baseline" Collector/Sources/LowverheadCollector/{Service,ClientTrust}.swift | tar -x -C "$work"
+        fi
+        xcrun clang -O2 "$here/../Application/counters.c" -o "$work/counters"
+        ;;
+    *) exit 2 ;;
+esac
 args=(--package-path "$work/Collector" -c release)
 swift build "${args[@]}" --product LowverheadCollector >&2
 bin=$(swift build "${args[@]}" --show-bin-path)
@@ -55,4 +70,8 @@ cat > "$work/job.plist" <<PLIST
 </dict></plist>
 PLIST
 launchctl bootstrap "$domain" "$work/job.plist"
-python3 -B "$here/measure.py" "$work" "$label" "$pin"
+if [[ $variant == trace ]]; then
+    python3 -B "$here/measure.py" "$work" "$label" "$pin"
+else
+    python3 -B "$here/matrix.py" "$work" "$label" "$pin" "$variant"
+fi
