@@ -38,6 +38,21 @@ func checkIntervals() {
         reader.terminate()
     }
 
+    let load = StatsCPU.AverageLoadReader(.CPU)
+    let before = Stamp()
+    var reference = [Double](repeating: 0, count: 3)
+    var sample: [Double] = []
+    load.callbackHandler = { if let v = $0 { sample = [v.load1, v.load5, v.load15] } }
+    for _ in 0..<3 {
+        load.read()
+        if getloadavg(&reference, 3) == 3 && sample == reference.map({ ($0 * 100).rounded(.toNearestOrEven) / 100 }) {
+            break
+        }
+        sample = []
+    }
+    if sample.isEmpty || Stamp().children != before.children { errors.append("native load average") }
+    load.terminate()
+
     for imported in [false, true] {
         if imported {
             Store.shared.copyStatsPreferences([
