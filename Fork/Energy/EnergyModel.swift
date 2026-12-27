@@ -207,9 +207,3 @@ public final class SensorPowerReader {
         return watts
     }
 }
-
-public final class ANEPowerReader {
-    private let reader = SensorPowerReader()
-    public init() {}
-    public func read() -> Double? { reader.read()["ANE Power"] }
-}

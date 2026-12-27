@@ -45,7 +45,7 @@ internal class InfoReader: Reader<GPUs> {
     private var displays: [gpu_s] = []
     private var devices: [device] = []
     
-    private var aneReader: ANEPowerReader?
+    private var aneReader: SensorPowerReader?
     private var aneMaxPower: Double = 8.0
     
     private var framesChannels: CFMutableDictionary? = nil
@@ -65,7 +65,7 @@ internal class InfoReader: Reader<GPUs> {
         
         #if arch(arm64)
         self.aneMaxPower = maxANEPower(for: SystemKit.shared.device.platform)
-        self.aneReader = ANEPowerReader()
+        self.aneReader = SensorPowerReader()
         self.setupFrames()
         #endif
         
@@ -101,7 +101,7 @@ internal class InfoReader: Reader<GPUs> {
             return
         }
         #if arch(arm64)
-        let anePower = self.aneReader?.read()
+        let anePower = self.aneReader?.read()["ANE Power"]
         #endif
         var devices = self.devices
         
