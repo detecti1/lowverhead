@@ -279,7 +279,9 @@ public struct Sensor: Sensor_p, Codable {
     }
     public var localValue: Double {
         if self.type == .temperature {
-            return Double(self.formattedMiniValue.digits) ?? self.value
+            // History previously extracted the unsigned integer digits of the displayed temperature.
+            let local = Measurement(value: self.value, unit: UnitTemperature.celsius).converted(to: UnitTemperature.current)
+            return abs(local.value.rounded(.toNearestOrEven))
         }
         return self.value
     }

@@ -53,6 +53,19 @@ func checkIntervals() {
     if sample.isEmpty || Stamp().children != before.children { errors.append("native load average") }
     load.terminate()
 
+    var sensor = StatsSensors.Sensor(key: "history", name: "History", group: .CPU, type: .temperature, platforms: [])
+    for unit in ["celsius", "fahrenheit"] {
+        Store.shared.set(key: "temperature_units", value: unit)
+        for i in -1000...12000 {
+            sensor.value = Double(i) / 100
+            if sensor.localValue != Double(sensor.formattedMiniValue.digits) {
+                errors.append("temperature history at \(sensor.value) \(unit)")
+                break
+            }
+        }
+    }
+    Store.shared.set(key: "temperature_units", value: "system")
+
     for imported in [false, true] {
         if imported {
             Store.shared.copyStatsPreferences([
