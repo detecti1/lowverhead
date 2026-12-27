@@ -10,8 +10,9 @@ echo "Build directory: $out"
 case "${1:-HEAD}" in
   HEAD) git archive HEAD | tar -x -C "$out/source" ;;
   --worktree)
+    # Match git archive: copy source files without macOS extended attributes.
     git ls-files -z --cached --others --exclude-standard |
-      tar --null -T - -cf - | tar -x -C "$out/source" ;;
+      COPYFILE_DISABLE=1 tar --null -T - -cf - | tar -x -C "$out/source" ;;
   *) echo "Usage: $0 [HEAD|--worktree]" >&2; exit 2 ;;
 esac
 cd "$out/source"
