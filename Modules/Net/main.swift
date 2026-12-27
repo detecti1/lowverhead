@@ -94,7 +94,8 @@ public struct Network_Usage: Codable, RemoteType, HistoryValues {
     var wifiLocationAuthorization: WiFiLocationAuthorization?
     
     public var historyValues: [String: Double] {
-        ["upload": Double(self.bandwidth.upload), "download": Double(self.bandwidth.download)]
+        guard processBandwidthUnavailable != true else { return [:] }
+        return ["upload": Double(self.bandwidth.upload), "download": Double(self.bandwidth.download)]
     }
     
     mutating func reset() {
@@ -262,6 +263,7 @@ public class Network: Module {
         self.notificationsView.usageCallback(value)
         self.previewView.usageCallback(value)
         
+        let available = value.processBandwidthUnavailable != true
         var upload: Int64 = value.bandwidth.upload
         var download: Int64 = value.bandwidth.download
         if self.widgetActivationThresholdState {
@@ -276,8 +278,8 @@ public class Network: Module {
         
         self.menuBar.widgets.filter{ $0.isActive }.forEach { (w: SWidget) in
             switch w.item {
-            case let widget as SpeedWidget: widget.setValue(input: download, output: upload)
-            case let widget as NetworkChart: widget.setValue(upload: Double(upload), download: Double(download))
+            case let widget as SpeedWidget: widget.setValue(input: download, output: upload, available: available)
+            case let widget as NetworkChart: widget.setValue(upload: Double(upload), download: Double(download), available: available)
             case let widget as TextWidget:
                 var text = self.textValue
                 let pairs = TextWidget.parseText(text)
@@ -321,12 +323,12 @@ public class Network: Module {
                     case "$upload":
                         switch pair.value {
                         case "total": replacement = Units(bytes: value.total.upload).getReadableMemory()
-                        default: replacement = Units(bytes: value.bandwidth.upload).getReadableMemory()
+                        default: replacement = available ? Units(bytes: value.bandwidth.upload).getReadableMemory() : "—"
                         }
                     case "$download":
                         switch pair.value {
                         case "total": replacement = Units(bytes: value.total.download).getReadableMemory()
-                        default: replacement = Units(bytes: value.bandwidth.download).getReadableMemory()
+                        default: replacement = available ? Units(bytes: value.bandwidth.download).getReadableMemory() : "—"
                         }
                     case "$type":
                         replacement = value.connectionType?.rawValue ?? "-"

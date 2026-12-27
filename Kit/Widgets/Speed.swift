@@ -150,8 +150,11 @@ public class SpeedWidget: WidgetWrapper {
         fatalError("init(coder:) has not been implemented")
     }
     
+    private var available = true
+
     public override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
+        guard self.queue.sync(execute: { self.available }) else { _ = self.emptyView(); return }
         
         var width: CGFloat = 0
         switch self.modeState {
@@ -705,11 +708,12 @@ public class SpeedWidget: WidgetWrapper {
         self.display()
     }
     
-    public func setValue(input: Int64, output: Int64) {
+    public func setValue(input: Int64, output: Int64, available: Bool = true) {
         let input = abs(input)
         let output = abs(output)
         let updated = self.queue.sync { () -> Bool in
-            var updated = false
+            var updated = self.available != available
+            self.available = available
             if self._inputValue != input {
                 self._inputValue = input
                 updated = true

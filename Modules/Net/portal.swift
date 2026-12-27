@@ -135,7 +135,9 @@ public class Portal: PortalWrapper {
     
     public func usageCallback(_ value: Network_Usage) {
         DispatchQueue.main.async(execute: {
-            self.chart?.addValue(upload: Double(value.bandwidth.upload), download: Double(value.bandwidth.download))
+            if value.processBandwidthUnavailable != true {
+                self.chart?.addValue(upload: Double(value.bandwidth.upload), download: Double(value.bandwidth.download))
+            }
             
             guard (self.window?.isVisible ?? false) || !self.initialized else { return }
             self.initialized = true

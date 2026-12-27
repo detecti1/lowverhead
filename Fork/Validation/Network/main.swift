@@ -119,9 +119,11 @@ store.set(key: "Network_interface", value: "lo0")
 store.set(key: "Network_reader", value: "process")
 usage.read()
 check(usage.usage.processBandwidthUnavailable == true && usage.usage.total.download == 34)
+check(usage.usage.historyValues.isEmpty, "Missing process data entered history as zero")
 store.set(key: "Network_reader", value: "interface")
 usage.read()
 check(usage.usage.processBandwidthUnavailable == nil && usage.usage.bandwidth.download == 0)
+check(usage.usage.historyValues == ["upload": 0, "download": 0], "Valid zero was dropped")
 check(usage.usage.laddr.v4 == "127.0.0.1")
 
 // Loopback has link, IPv4 and IPv6 rows. Retain both address families while

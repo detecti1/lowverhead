@@ -160,3 +160,19 @@ for other in [BarChart(title: "GPU", config: nil), PieChart(title: "Disk", confi
               StackWidget(title: "Clock", config: nil), SpeedWidget(title: "Disk", config: nil)] as [WidgetWrapper] {
     precondition(styleSwitch(in: other.settings()) == nil)
 }
+
+// A service outage must look different from valid idle traffic, even on recovery.
+let speed = SpeedWidget(title: "Network", config: nil)
+let chart = NetworkChart(title: "Network", config: nil)
+for widget in [speed, chart] as [WidgetWrapper] {
+    let idle = try capture("idle", items: [widget], dark: true)
+    speed.setValue(input: 0, output: 0, available: false)
+    chart.setValue(upload: 0, download: 0, available: false)
+    flush()
+    let missing = try capture("missing", items: [widget], dark: true)
+    speed.setValue(input: 0, output: 0)
+    chart.setValue(upload: 0, download: 0)
+    flush()
+    let recovered = try capture("recovered", items: [widget], dark: true)
+    precondition(idle != missing && idle == recovered)
+}

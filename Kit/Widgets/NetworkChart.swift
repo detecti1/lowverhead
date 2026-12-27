@@ -116,6 +116,8 @@ public class NetworkChart: WidgetWrapper {
         fatalError("init(coder:) has not been implemented")
     }
     
+    private var available = true
+
     public override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         
@@ -132,7 +134,7 @@ public class NetworkChart: WidgetWrapper {
         var labelString: [NSAttributedString] = []
         var downloadColor: SColor = .secondBlue
         var uploadColor: SColor = .secondRed
-        self.queue.sync {
+        let available = self.queue.sync {
             points = self.points
             labelState = self.labelState
             gradientFillState = self.gradientFillState
@@ -144,7 +146,9 @@ public class NetworkChart: WidgetWrapper {
             originWidth = self.width
             downloadColor = self.downloadColor
             uploadColor = self.uploadColor
+            return self.available
         }
+        guard available else { _ = self.emptyView(); return }
         
         let lineWidth = 1 / (NSScreen.main?.backingScaleFactor ?? 1)
         let offset = lineWidth / 2
@@ -282,8 +286,10 @@ public class NetworkChart: WidgetWrapper {
         self.setWidth(width)
     }
     
-    public func setValue(upload: Double, download: Double) {
+    public func setValue(upload: Double, download: Double, available: Bool = true) {
         self.queue.sync {
+            self.available = available
+            guard available else { return }
             self.points.remove(at: 0)
             self.points.append((upload, download))
         }

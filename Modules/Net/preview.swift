@@ -338,7 +338,9 @@ internal class Preview: PreviewWrapper {
         let date = Date()
         DispatchQueue.main.async(execute: {
             self.latestUsage = value
-            self.chartHistory.append(upload: Double(value.bandwidth.upload), download: Double(value.bandwidth.download), at: date)
+            if value.processBandwidthUnavailable != true {
+                self.chartHistory.append(upload: Double(value.bandwidth.upload), download: Double(value.bandwidth.download), at: date)
+            }
             self.chart?.historyUpdated()
             self.historyControl?.updateHistory()
             guard self.contentLoaded else { return }

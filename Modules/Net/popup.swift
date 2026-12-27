@@ -421,6 +421,7 @@ internal class Popup: PopupWrapper {
     public func usageCallback(_ value: Network_Usage) {
         let date = Date()
         self.apply(value, to: self.usageCache, render: self.renderUsage)
+        guard value.processBandwidthUnavailable != true else { return }
         
         DispatchQueue.main.async {
             let sample = (upload: Double(value.bandwidth.upload), download: Double(value.bandwidth.download), date: date)
