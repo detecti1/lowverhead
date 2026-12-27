@@ -7,7 +7,10 @@ work=$(mktemp -d "$out/menubar.XXXXXXXX")
 bundle="$work/Preview.app/Contents"
 mkdir -p "$work/home/Library/Application Support" "$bundle/MacOS" "$bundle/Resources"
 cp "$products/Stats.app/Contents/Resources/Assets.car" "$bundle/Resources/"
-cp -R "$products/Stats.app/Contents/Resources/"*.lproj "$bundle/Resources/"
+# Test builds use upstream strings. Apply the release labels to the preview copy.
+cp -R "$out/source/Stats/Supporting Files/"*.lproj "$bundle/Resources/"
+PYTHONPATH="$out/source/Fork/Build" python3 -B -c \
+  'from branding import apply_labels; from pathlib import Path; import sys; apply_labels(Path(sys.argv[1]))' "$bundle/Resources"
 plutil -create xml1 "$bundle/Info.plist"
 plutil -insert CFBundleIdentifier -string "local.lowverhead.preview.$(uuidgen)" "$bundle/Info.plist"
 plutil -insert CFBundleExecutable -string Preview "$bundle/Info.plist"
