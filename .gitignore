@@ -23,5 +23,5 @@ web
 *.keychain-db
 
 # Private maintainer workspace and local agent instructions
-/.local/
+/.local
 /AGENTS.md
