@@ -1,0 +1,52 @@
+#if LOWVERHEAD_RANKINGS
+import Foundation
+@testable import Kit
+@testable import StatsBattery
+
+// Use the same signed client for all readings. Never print a PID or a name.
+func singleClient() throws {
+    let reader = StatsBattery.ProcessReader(.battery)
+    func read(_ kind: ModuleType, _ token: UUID) throws -> [RankingService.Entry] {
+        try reader.fetch(kind, token, 8, true)
+    }
+    let token = UUID()
+    let modules: [ModuleType] = [.CPU, .RAM, .battery, .network]
+    for kind in modules { _ = try? read(kind, token) }
+    Thread.sleep(forTimeInterval: 1)
+    for index in 0...30 {
+        for kind in modules {
+            let rows = try read(kind, token)
+            guard rows.count == 8 else { fail("Incomplete ranking in single client check") }
+        }
+        if index == 0 { print("READY"); fflush(stdout) }
+        if index != 30 { Thread.sleep(forTimeInterval: 1) }
+    }
+    print("END"); fflush(stdout)
+    // Bracket the two top samples with the native interval. Keep only aggregate
+    // comparisons. Process launches, exits and top itself may change the ranking.
+    for round in 1...6 {
+        let key = UUID()
+        _ = try? read(.battery, key)
+        let reference = Process(), pipe = Pipe()
+        reference.executableURL = URL(fileURLWithPath: "/usr/bin/top")
+        reference.arguments = ["-l", "2", "-n", "8", "-o", "power", "-stats", "pid,power"]
+        reference.environment = ["LC_ALL": "C"]
+        reference.standardOutput = pipe
+        try reference.run()
+        let output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        reference.waitUntilExit()
+        let native = try read(.battery, key)
+        guard reference.terminationStatus == 0,
+              let header = output.range(of: "\nPID ", options: .backwards) else { fail("top output") }
+        var scores = [Int: Double]()
+        for line in output[header.upperBound...].split(whereSeparator: \.isNewline) {
+            let fields = line.split(whereSeparator: \.isWhitespace)
+            if fields.count == 2, let pid = Int(fields[0]), let score = Double(fields[1]) { scores[pid] = score }
+        }
+        guard scores.count == 8 && native.count == 8 else { fail("POWER row count") }
+        let errors = native.compactMap { row in scores[row.pid].map { abs(row.usage - $0) } }
+        print("POWER", round, errors.count, errors.reduce(0, +), errors.max() ?? 0, separator: ",")
+    }
+    reader.terminate()
+}
+#endif
