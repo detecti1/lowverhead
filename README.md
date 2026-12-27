@@ -1,164 +1,57 @@
-# Stats
+# Lowverhead
 
-<a href="https://github.com/exelban/stats/releases"><p align="center"><img src="https://cdn.mac-stats.com/assets/icon.png" width="120"></p></a>
+*System monitoring with less overhead.*
 
-[![Stats](https://cdn.mac-stats.com/assets/images/menus.png)](https://github.com/exelban/stats/releases)
-[![Stats](https://cdn.mac-stats.com/assets/images/popups.png)](https://github.com/exelban/stats/releases)
+A lightweight, open-source system monitor for the macOS menu bar. A performance-focused fork of [Stats](https://github.com/exelban/stats).
 
-macOS system monitor in your menu bar
+[中文说明](docs/guide.zh-CN.md) · [Menu bar examples](docs/menubar/README.md) · [Service permissions](CollectorHelper/README.md)
 
-## Installation
-### Manual
-You can download the latest version [here](https://github.com/exelban/stats/releases/latest/download/Stats.dmg).
-This will download a file called `Stats.dmg`. Open it and move the app to the application folder.
+Lowverhead is independently maintained. Stats was created by Serhiy Mytrovtsiy. We thank the [upstream contributors and translators](docs/credits.md).
 
-### Homebrew
-To install it using Homebrew, open the Terminal app and type:
-```bash
-brew install stats
+## Build a local copy
+
+This is an Apple Silicon development build. It has no public release or notarization. With full Xcode selected, run the following from the repository root as a regular user.
+
+```sh
+Fork/Signing/create.sh  # Once per Mac and login account, before the first build
+Fork/build.sh
+build/Lowverhead.app/Contents/MacOS/Lowverhead --collector-preflight
 ```
 
-### Headless (SSH)
-To install Stats remotely over SSH and set it up as a remote monitoring agent, run:
-```bash
-curl -fsSL https://cdn.mac-stats.com/install.sh | bash
+The one-time setup creates a local signing identity in your login keychain. Its private key is non-exportable. This does not add a trusted root or require a paid developer account. Only sign code you trust. Anyone who can use the key with the app identifier can build a client the service accepts for your account.
+
+For subsequent builds, run only `Fork/build.sh`. It uses the pinned identity and stops if it is missing. It builds the committed revision in a temporary directory, signs the app and service locally, and writes `build/Lowverhead.app`. Use `Fork/build.sh --worktree` to include local edits. The preflight verifies the bundle and embedded files without installing anything. Use **Lowverhead.app** for daily testing. The Xcode project and validation builds retain the upstream target names and identifiers.
+
+Open the app to set it up. First launch requires administrator approval for a [read-only system service](CollectorHelper/README.md). Only the installing account can use the service. It starts on demand and returns limited process rankings and aggregate counters for process-based network monitoring. Existing installations using ad hoc signatures need one repair to migrate. Compatible builds signed with the same identity reuse the service. Keep these builds local. They are self-signed and have no verified publisher identity.
+
+Start fresh or copy preferences once from Stats if available. Stats keeps its own defaults, database and helper. Network consent, accounts, fan controls and service state are excluded from the copy.
+
+Each source build uses your own signing identity. If you switch to a build signed with a different certificate, repair the service to authorize the new identity.
+
+## What changed
+
+- CPU, memory, disk, battery and network rankings use native snapshots while visible. CPU shows the interval average per core. Disk rates use the actual elapsed time. Grouped memory totals can differ from Stats. Battery POWER is a relative score. Network rankings and process totals depend on the private NetworkStatistics framework. Interface totals are independent of the service.
+- Live metrics default to one second. Battery status defaults to five seconds, disk capacity to ten, CPU load averages to fifteen and SMART to thirty. Saved and imported intervals take precedence.
+- Four resident readers align their timers. Sensors and GPU share overlapping energy reads while keeping separate histories. On macOS 27, supported AppleCLPC drivers supply CPU, GPU, ANE and memory power. Unsupported channels are omitted. Missing samples leave gaps in history.
+- Temperature and fan speed are read-only. System Stats, public IP queries, upstream update checks and the WidgetKit extension are disabled. Connectivity probes and NTP are opt-in.
+
+If the service disconnects, independent metrics continue. Reopen the rankings to retry or choose **Settings → Process rankings → Repair**. Upgrading from a service without battery or network support requires one repair. To remove the service, choose **Remove service and quit** before deleting the app. See the [Chinese guide](docs/guide.zh-CN.md) for command-line recovery.
+
+## Verify a build
+
+```sh
+swift test --package-path Collector
+Fork/Validation/build.sh HEAD test
+Fork/Validation/Installer/run.sh
+CollectorHelper/check-client.sh
 ```
-The script installs the app, enables the Remote module and prints a URL with an authorization code - open it on any device and sign in to your System Stats account to authorize the machine. After that Stats starts streaming metrics to your account and is registered to launch automatically at login and restart if it stops.
-The Mac needs an active user session (a locked screen is fine) to run the app; on a fully headless machine Stats will start at the next login.
 
-### Uninstall
-Run the uninstall script bundled with the app (requires administrator privileges to remove the SMC helper):
-```bash
-sh /Applications/Stats.app/Contents/Resources/Scripts/uninstall.sh
-```
+These checks run without an administrator password. The installer simulation requires a local build. The XPC test registers and removes a temporary user job. End-to-end battery savings have not been established.
 
-### Legacy version
-Legacy version for older systems could be found [here](https://mac-stats.com/downloads).
+## Upstream and license
 
-## Requirements
-Stats is supported on macOS 12 (Monterey) and newer.
-Beta versions of macOS are not supported - only stable releases.
+The current upstream baseline is [Stats v3.1.6 at 15584a02](https://github.com/exelban/stats/tree/15584a02). Please report Lowverhead issues in [this repository](https://github.com/detecti1/lowverhead/issues).
 
-## Features
-Stats is an application that allows you to monitor your macOS system.
+The macOS 27 power channel mapping is adapted from [macmon](https://github.com/vladkens/macmon/tree/73d58f51f609cc7c4285440a76e931dfd20f3e11) under its [MIT license](Fork/Energy/macmon-LICENSE.txt).
 
- - CPU utilization
- - GPU utilization
- - Memory usage
- - Disk utilization
- - Network usage
- - Battery level
- - Fan's control (not maintained)
- - Sensors information (Temperature/Voltage/Power)
- - Bluetooth devices
- - Multiple time zone clock
-
-## FAQs
-
-### How do you change the order of the menu bar icons?
-macOS decides the order of the menu bar items not `Stats` - it may change after the first reboot after installing Stats.
-
-To change the order of any menu bar icon - macOS Mojave (version 10.14) and up.
-
-1. Hold down ⌘ (command key).
-2. Drag the icon to the desired position on the menu bar.
-3. Release ⌘ (command key)
-
-### Stats icons do not appear in the menu bar
-macOS 26 introduced a new privacy control under System Settings → Menu Bar. Apps must be explicitly allowed there to display menu bar items. If Stats is running with at least one module active and one widget enabled, but none of its icons show up in the menu bar, this is almost certainly the cause. More details you can find [here](https://github.com/exelban/stats/issues/3120).
-
-**Solution:** open **System Settings → Menu Bar** and toggle **Stats** ON.
-
-### Desktop widgets not showing the data
-Due to a problem with high data load in the system process (`chronod`) responsible for communication between the app and widgets, communication is disabled by default on the Stats side. To enable it, the `macOS widgets` option must be enabled in the Stats settings. More details you can find [here](https://github.com/exelban/stats/issues/2733).
-
-**Solution:** open **Stats Settings** and toggle **macOS widgets** ON.
-
-### Wi-Fi network name shows Unknown
-macOS requires Location Services permission to read the Wi-Fi network name. If access for Stats is disabled, the network name may show as `Unknown` without a permission popup.
-
-**Solution:** open **System Settings → Privacy & Security → Location Services**, make sure Location Services is enabled, and toggle **Stats** ON. Then quit and reopen Stats.
-
-### How to reduce energy impact or CPU usage of Stats?
-Stats tries to be efficient as it's possible. But reading some data periodically is not a cheap task. Each module has its own "price". So, if you want to reduce energy impact from the Stats you need to disable some Stats modules. The most inefficient modules are Sensors and Bluetooth. Disabling these modules could reduce CPU usage and power efficiency by up to 50% in some cases.
-
-### Fan control
-Fan control is in legacy mode. It does not receive any updates or fixes. It's not dropped from the app just because in the old Macs it works pretty acceptable. I'm open to accepting fixed or improvements (via PR) for this feature in case someone would like to help with that. But have no option and time to provide support for this feature.
-
-### Sensors show incorrect CPU/GPU core count
-CPU/GPU sensors are simply thermal zones (sensors) on the CPU/GPU. They have no relation to the number of cores or specific cores.
-For example, a CPU is typically divided into two clusters: efficiency and performance. Each cluster contains multiple temperature sensors, and Stats simply displays these sensors. However, "CPU Efficient Core 1" does not represent the temperature of a single efficient core—it only indicates one of the temperature sensors within the efficiency core cluster.
-Additionally, with each new SoC, Apple changes the sensor keys. As a result, it takes time to determine which SMC values correspond to the appropriate sensors. If anyone knows how to accurately match the sensors for Apple Silicon, please contact me.
-
-### App crash – what to do?
-First, ensure that you are using the latest version of Stats. There is a high chance that a fix preventing the crash has already been released. If you are already running the latest version, search both [open and closed issues](https://github.com/exelban/stats/issues?q=is%3Aissue). If the crash has already been reported, add new diagnostic information to the existing issue when comments are open instead of opening a duplicate. Otherwise, use the [bug report form](https://github.com/exelban/stats/issues/new?template=bug_report.yml) and include your Mac model, chip, macOS version and build, Stats version, steps to reproduce, and the complete crash report from Console.
-
-### Why my issue was closed without any response?
-Most probably because it's a duplicated issue and there is an answer to the question, report, or proposition. Please use a search by closed issues to get an answer.
-So, if your issue was closed without any response, most probably it already has a response.
-
-### External API
-Stats does not collect any telemetry or analytics. The only external requests it makes are to the following APIs:
-
-- https://api.mac-stats.com – For update checks
-- https://ip.mac-stats.com – For retrieving the public IPv4 and IPv6 addresses
-- https://api.github.com – Fallback for update checks
-
-If you have concerns about these requests, you can block these servers with a network filtering app such as Little Snitch. This disables update checks and prevents the Network module from displaying your public IP address.
-
-### How to contribute to the project?
-If you want to develop a new feature, or you've found something that doesn't work, the first step is to open an issue so the feature or problem can be discussed. Pull requests should only be opened for existing issues and after discussion; otherwise, they may be closed automatically. There are a few cases where this can be skipped: language changes, and contributors who have already made significant contributions and whose implementations align well with the project.
-
-## Open source, but not open contribution
-Stats is an open-source project: the full source code is available under the MIT license, and you are free to read it, learn from it, fork it, and build your own version of the app.
-
-However, it is not an open-contribution project. Stats is developed and maintained by a single person, and keeping the project stable and coherent takes priority over accepting every proposed change. Reviewing external code, testing it across different Macs and macOS versions, and maintaining it afterward often takes more time than writing it in the first place.
-
-For that reason, unsolicited pull requests are generally not accepted and may be closed without review. If you want to change or add something, please open an issue first so it can be discussed. The exceptions are translations and language fixes, which are always welcome, and contributions from people who have already made significant contributions to the project.
-
-The best ways to support the project are reporting bugs, improving translations, and proposing ideas through issues.
-
-## Supported languages
-- English
-- Polski
-- Українська
-- Русский
-- 中文 (简体) (thanks to [chenguokai](https://github.com/chenguokai), [Tai-Zhou](https://github.com/Tai-Zhou), and [Jerry](https://github.com/Jerry23011))
-- Türkçe (thanks to [yusufozgul](https://github.com/yusufozgul) and [setanarut](https://github.com/setanarut))
-- 한국어 (thanks to [escapeanaemia](https://github.com/escapeanaemia) and [iamhslee](https://github.com/iamhslee))
-- German (thanks to [natterstefan](https://github.com/natterstefan) and [aneitel](https://github.com/aneitel))
-- 中文 (繁體) (thanks to [iamch15542](https://github.com/iamch15542) and [jrthsr700tmax](https://github.com/jrthsr700tmax))
-- Spanish (thanks to [jcconca](https://github.com/jcconca))
-- Vietnamese (thanks to [HXD.VN](https://github.com/xuandung38))
-- French (thanks to [RomainLt](https://github.com/RomainLt))
-- Italian (thanks to [gmcinalli](https://github.com/gmcinalli))
-- Portuguese (Brazil) (thanks to [marcelochaves95](https://github.com/marcelochaves95) and [pedroserigatto](https://github.com/pedroserigatto))
-- Norwegian Bokmål (thanks to [rubjo](https://github.com/rubjo))
-- 日本語 (thanks to [treastrain](https://github.com/treastrain))
-- Portuguese (Portugal) (thanks to [AdamModus](https://github.com/AdamModus))
-- Czech (thanks to [mpl75](https://github.com/mpl75))
-- Magyar (thanks to [moriczr](https://github.com/moriczr))
-- Bulgarian (thanks to [zbrox](https://github.com/zbrox))
-- Romanian (thanks to [razluta](https://github.com/razluta))
-- Dutch (thanks to [ngohungphuc](https://github.com/ngohungphuc))
-- Hrvatski (thanks to [milotype](https://github.com/milotype))
-- Danish (thanks to [casperes1996](https://github.com/casperes1996) and [aleksanderbl29](https://github.com/aleksanderbl29))
-- Catalan (thanks to [davidalonso](https://github.com/davidalonso))
-- Indonesian (thanks to [yooody](https://github.com/yooody))
-- Hebrew (thanks to [BadSugar](https://github.com/BadSugar))
-- Slovenian (thanks to [zigapovhe](https://github.com/zigapovhe))
-- Greek (thanks to [sudoxcess](https://github.com/sudoxcess) and [vaionicle](https://github.com/vaionicle))
-- Persian (thanks to [ShawnAlisson](https://github.com/ShawnAlisson))
-- Slovenský (thanks to [martinbernat](https://github.com/martinbernat))
-- Thai (thanks to [apiphoomchu](https://github.com/apiphoomchu))
-- Estonian (thanks to [postylem](https://github.com/postylem))
-- Hindi (thanks to [patiljignesh](https://github.com/patiljignesh))
-- Finnish (thanks to [eightscrow](https://github.com/eightscrow))
-- Bengali (thanks to [adnan29979](https://github.com/adnan29979))
-- Tamil (thanks to [sabapathy7](https://github.com/sabapathy7))
-- Belarusian (thanks to [YauhenBichel](https://github.com/YauhenBichel))
-
-You can help by adding a new language or improving the existing translation.
-
-## License
-[MIT License](https://github.com/exelban/stats/blob/master/LICENSE)
+Distributed under the [MIT License](LICENSE). Original copyright © 2019 Serhiy Mytrovtsiy.
