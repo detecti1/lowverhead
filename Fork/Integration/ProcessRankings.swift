@@ -105,10 +105,9 @@ open class NativeProcessReader<Row: Codable>: Reader<[Row]> {
     }
 
     public override func pause() {
-        let wasActive = active
-        super.pause()
-        invalidate()
-        if wasActive { callbackHandler([]) }
+        // A new visible session needs a fresh baseline and exactly one initial read.
+        // Discard the suspended timer so Reader.start() handles that read on resume.
+        stop()
     }
 
     public override func stop() {
@@ -116,12 +115,6 @@ open class NativeProcessReader<Row: Codable>: Reader<[Row]> {
         super.stop()
         invalidate()
         if wasActive { callbackHandler([]) }
-    }
-
-    public override func start() {
-        let wasActive = active
-        super.start()
-        if !wasActive && active { read() }
     }
 
     public override func read() { request() }
