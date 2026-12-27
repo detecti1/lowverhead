@@ -11,6 +11,40 @@ final class NetworkTests: XCTestCase {
               case .permissionDenied = service.handle(.network(token: UUID(), limit: 5)) else { return XCTFail() }
     }
 
+    func testLoopbackCountersDisappearWhenTheSocketCloses() throws {
+        let api = try XCTUnwrap(NetworkStatistics.shared)
+        let pid = getpid()
+        let before = try api.snapshot()[pid]
+        let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
+        guard fd >= 0 else { return XCTFail("socket") }
+        let during: NetworkCounter
+        do {
+            defer { close(fd) }
+            var address = sockaddr_in()
+            address.sin_family = sa_family_t(AF_INET)
+            address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+            address.sin_addr.s_addr = inet_addr("127.0.0.1")
+            let payload = [UInt8](repeating: 7, count: 512)
+            var size = socklen_t(address.sin_len)
+            var timeout = timeval(tv_sec: 1, tv_usec: 0)
+            guard setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size)) == 0
+            else { return XCTFail("SO_RCVTIMEO") }
+            try withUnsafeMutablePointer(to: &address) { ptr in
+                try ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { destination in
+                    guard Darwin.bind(fd, destination, size) == 0, getsockname(fd, destination, &size) == 0,
+                          sendto(fd, payload, payload.count, 0, destination, size) == payload.count
+                    else { throw CollectorError.scanFailed }
+                }
+            }
+            var received = payload
+            XCTAssertEqual(recv(fd, &received, received.count, 0), payload.count)
+            during = try XCTUnwrap(api.snapshot()[pid])
+            XCTAssertEqual(during.download, (before?.download ?? 0) + Int64(payload.count))
+            XCTAssertEqual(during.upload, (before?.upload ?? 0) + Int64(payload.count))
+        }
+        XCTAssertEqual(try api.snapshot()[pid], before)
+    }
+
     func testRankingAndTotalsShareOnlyTheSnapshot() throws {
         var time = 0.0, scans = 0
         var samples: NetworkSnapshot = [
