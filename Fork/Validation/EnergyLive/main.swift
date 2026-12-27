@@ -70,6 +70,20 @@ func charts() {
         let same = a.snapshot().elementsEqual(b.snapshot()) { $0?.ts == $1?.ts && $0?.value == $1?.value }
         check(same, "chart mismatch at \(i)")
     }
+    // Keep the original upper median when only a prefix can trigger a gap.
+    // Include even counts, exact thresholds and a change to a slower interval.
+    for intervals in [[2.0, 2, 3, 3, 4], [2, 2, 2, 3, 3, 3.001], [3, 3, 3, 4.5, 5, 5, 10]] {
+        let old = OriginalChart(capacity: 16), new = LineChartData(capacity: 16)
+        var time = Date(timeIntervalSince1970: 0)
+        for step in [0] + intervals {
+            time.addTimeInterval(step)
+            let point = DoubleValue(step, at: time)
+            old.append(point)
+            new.append(point)
+            check(old.snapshot().elementsEqual(new.snapshot()) { $0?.ts == $1?.ts && $0?.value == $1?.value },
+                  "slow chart mismatch at \(step)")
+        }
+    }
     let series = (0..<30000).map { DoubleValue(Double($0), at: Date(timeIntervalSince1970: Double($0))) }
     func cpu(_ append: (DoubleValue) -> Void) -> Double {
         let start = clock_gettime_nsec_np(CLOCK_PROCESS_CPUTIME_ID)
