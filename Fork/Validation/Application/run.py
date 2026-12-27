@@ -11,7 +11,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 APPS = ("Stats", "Lowverhead")
-SERVICES = {"local.lowverhead.collector", "eu.exelban.Stats.SMC.Helper"}
+SERVICES = {"local.lowverhead.collector": "Lowverhead", "eu.exelban.Stats.SMC.Helper": "Stats"}
 COUNTERS = ("elapsed", "cpu_s", "children_s", "instructions", "cycles", "nJ",
             "irq", "child_irq", "idle", "child_idle")
 

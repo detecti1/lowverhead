@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import plistlib
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -68,6 +69,64 @@ class Samples(unittest.TestCase):
         lines = stream.getvalue().splitlines()
         self.assertEqual(len(lines), 13)
         self.assertEqual(lines[1], "Stats,0,30,30.0,3.75,1.875,15000000000,7500000000,60000000,30,90,60,120,284.5")
+
+    def test_uneven_window(self):
+        rows, summary = fixture()
+        # All CPU work falls in the first segment, which lasted 30.25 s.
+        for row in rows:
+            if row["step"] >= 30:
+                row["elapsed"] += 0.25
+                if row["pid"] == 11:
+                    row.update(cpu_s=3.75, children_s=1.875)
+        summary["results"]["Stats"].update(seconds=180.25, cpu_pct=375/180.25,
+            cpu_with_children_pct=562.5/180.25, median_pct=0, effective_GHz=12,
+            instructions_per_s=90000000000/180.25, cycles_per_s=45000000000/180.25)
+        summary["results"]["Lowverhead"]["seconds"] = 180.25
+        self.write(rows, summary)
+        result = subprocess.run([sys.executable, "-B", run.HERE / "export.py", self.folder],
+                                check=True, capture_output=True, text=True)
+        self.assertEqual(len(result.stdout.splitlines()), 13)
+        self.assertIn("180.250 s", result.stderr)
+        self.assertIn("3.121%", result.stderr)
+        self.assertIn("0.000–18.595%", result.stderr)
+        self.assertIn("service unmeasured", result.stderr)
+
+    def test_export_scope(self):
+        rows, summary = fixture()
+        for record in summary["settings"].values():
+            record.update(version="private-version", stored={"CPU_widget": "/fixture/private-account"})
+        summary["results"]["private-process"] = {"unavailable": "private-detail"}
+        summary["results"]["local.lowverhead.collector"] = {"ps_cpu_s_only": 0}
+        summary["results"]["eu.exelban.Stats.SMC.Helper"] = {"unavailable": "private-detail"}
+        summary["processes"]["Stats"].update(pid=456789, birth=987654)
+        for row in rows[::2]:
+            row.update(pid=456789, birth=987654)
+        self.write(rows, summary)
+        stream = io.StringIO()
+        text = export(self.folder, stream)
+        self.assertEqual(stream.getvalue().splitlines()[0],
+                         "app,start_step,end_step,elapsed,cpu_s,children_s,instructions,cycles,nJ,"
+                         "irq,child_irq,idle,child_idle,mean_footprint_MiB")
+        self.assertIn("service ps CPU only", text)
+        self.assertIn("service unmeasured", text)
+        self.assertIn("effective settings", text)
+        self.assertNotRegex(stream.getvalue() + text, r"private|CPU_widget|456789|987654|local\.lowverhead|eu\.exelban")
+        (self.folder / "samples.csv").write_text("pid\n/fixture/private-account\n")
+        result = subprocess.run([sys.executable, "-B", run.HERE / "export.py", self.folder],
+                                capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+        self.assertNotRegex(result.stderr, r"/|private|Traceback|values match")
+
+    def test_interrupted_window(self):
+        self.reject(*fixture(150))
+        self.reject(*fixture(181))
+        self.write(*fixture())
+        (self.folder / "report.json").unlink()
+        stream = io.StringIO()
+        with self.assertRaises(FileNotFoundError):
+            export(self.folder, stream)
+        self.assertEqual(stream.getvalue(), "")
 
     def test_intermediate_reset(self):
         rows, _ = fixture()
