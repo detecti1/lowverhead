@@ -1,6 +1,6 @@
 import Foundation
 import Network
-import Kit
+@testable import Kit
 @testable import StatsNet
 @testable import StatsClock
 
@@ -29,6 +29,16 @@ func waitFor(_ description: String, _ condition: () -> Bool) {
     check(condition(), "Timed out waiting for " + description)
 }
 
+let legacy = Store.portablePreferences([
+    "Network_connectivityEnabled": true, "Network_ICMPHost": "127.0.0.1",
+    "Clock_ntpEnabled": true, "Clock_ntpServer": "localhost", "Clock_ntpSync": true,
+    "Network_publicIP": true, "Network_notifications_publicIP_state": true,
+    "access_token": "dummy", "remote_id": "dummy", "remote_control": true,
+    "Sensors_fanControl": true, "fan_0_mode": 1, "update-interval": "silent",
+    "setupProcess": true, "CPU_updateInterval": 3
+])
+check(Set(legacy.keys) == ["CPU_updateInterval", "Clock_ntpServer", "Network_ICMPHost"],
+      "Imported preferences could alter local permissions")
 let store = Store.shared
 check(!ConnectivityReader.enabled && !ClockReader.ntpEnabled)
 store.set(key: "Network_publicIP", value: true)

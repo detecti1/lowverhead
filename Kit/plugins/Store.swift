@@ -105,28 +105,36 @@ public class Store {
         }
     }
     
+    // File imports may originate from Stats. They cannot grant consent, transfer
+    // credentials, change a fan mode, or skip local setup.
+    static func portablePreferences(_ values: [String: Any]) -> [String: Any] {
+        let localKeys: Set<String> = [
+            "setupProcess", "runAtLoginInitialized", "version", "update-interval",
+            "telemetry_id", "access_token", "refresh_token", "Clock_ntpSync", "Clock_ntpEnabled",
+            "Network_connectivityEnabled", "Sensors_fanControl", "Sensors_speed", "Sensors_fansSync"
+        ]
+        let localPrefixes = ["remote_", "updater_", "support_", "fan_", "Network_publicIP", "Network_notifications_publicIP"]
+        return values.filter { key, _ in
+            !localKeys.contains(key) && !key.hasSuffix("_system_stats") && !localPrefixes.contains(where: key.hasPrefix)
+        }
+    }
+
     public func export(to url: URL) {
         guard let id = Bundle.main.bundleIdentifier,
-              var dictionary = self.defaults.persistentDomain(forName: id) else { return }
-        dictionary.removeValue(forKey: "remote_id")
-        dictionary.removeValue(forKey: "access_token")
-        dictionary.removeValue(forKey: "refresh_token")
-        NSDictionary(dictionary: dictionary).write(to: url, atomically: true)
+              let dictionary = self.defaults.persistentDomain(forName: id) else { return }
+        NSDictionary(dictionary: Self.portablePreferences(dictionary)).write(to: url, atomically: true)
     }
-    
+
     public func `import`(from url: URL) {
         guard let id = Bundle.main.bundleIdentifier,
               let dict = NSDictionary(contentsOf: url) as? [String: Any] else { return }
-        
-        let keysToPreserve = ["remote_id", "access_token", "refresh_token"]
-        var importedDict = dict
-        
-        for key in keysToPreserve {
-            if let existingValue = self.getValue(for: key, type: String.self) {
-                importedDict[key] = existingValue
-            }
+
+        var preferences = Self.portablePreferences(dict)
+        for key in ["setupProcess", "runAtLoginInitialized", "version"] {
+            preferences[key] = self.defaults.object(forKey: key)
         }
-        
+        let importedDict = preferences
+
         self.cacheQueue.async(flags: .barrier) {
             self.cache = importedDict
         }
