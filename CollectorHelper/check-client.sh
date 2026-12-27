@@ -69,9 +69,27 @@ PLIST
 launchctl bootstrap "$domain" "$work/job.plist"
 "$probe" "$label" "$pin" scan
 "$probe" "$label" "$wrong" reject
+# One process and one client across a stalled reply, recovery and service replacement.
+mkfifo "$work/requests" "$work/replies"
+"$probe" "$label" "$pin" session < "$work/requests" > "$work/replies" &
+client=$!
+exec 3>"$work/requests" 4<"$work/replies"
+request() {
+    echo "$1" >&3
+    read -r -t 10 response <&4
+    [[ $response == "$1" ]]
+}
+request parallel
 launchctl kill SIGSTOP "$job"
-"$probe" "$label" "$pin" timeout
+request timeout
 launchctl kill SIGCONT "$job"
+request ping
+launchctl kickstart -k "$job"
+request ping
+request parallel
+exec 3>&- 4<&-
+wait "$client"
+echo "Same client recovered after timeout and restart"
 
 # Same leaf and identifier, different executable, same launchd job.
 build_probe -O
@@ -79,10 +97,20 @@ second=$(cdhash "$app")
 [[ $second != "$first" ]] || exit 1
 "$probe" "$label" "$pin" scan
 echo "Two builds accepted by one service"
+ditto "$app" "$work/Control.app"
+control="$work/Control.app/Contents/MacOS/Probe"
+service_pid() {
+    launchctl print "$job" | sed -n 's/^[[:space:]]*pid = //p' | grep -Ex '[0-9]+'
+}
+pid=$(service_pid)
 echo changed > "$app/Contents/Resources/check"
 [[ $(cdhash "$app") == "$second" ]] || exit 1
 "$probe" "$label" "$pin" reject
 codesign -f -s "$pin" --options runtime --timestamp=none -i local.lowverhead.wrong "$app"
-"$probe" "$label" "$pin" reject
+"$probe" "$label" "$pin" dropped
+"$control" "$label" "$pin" scan
+[[ $(service_pid) == "$pid" ]]
 codesign -f -s - --options runtime -i local.lowverhead.app "$app"
-"$probe" "$label" "$pin" reject
+"$probe" "$label" "$pin" dropped
+"$control" "$label" "$pin" scan
+[[ $(service_pid) == "$pid" ]]

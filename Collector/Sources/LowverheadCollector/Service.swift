@@ -20,6 +20,8 @@ enum Service {
         let listener = xpc_connection_create_mach_service(args[1], nil, UInt64(XPC_CONNECTION_MACH_SERVICE_LISTENER))
         xpc_connection_set_event_handler(listener) { peer in
             guard xpc_get_type(peer) == XPC_TYPE_CONNECTION else { exit(1) }
+            // Require the pinned leaf and identifier on the connection receiving each message.
+            guard xpc_connection_set_peer_code_signing_requirement(peer, rule) == 0 else { exit(2) }
             xpc_connection_set_event_handler(peer) { message in
                 guard xpc_get_type(message) == XPC_TYPE_DICTIONARY,
                       let sender = xpc_dictionary_get_remote_connection(message) else { return }

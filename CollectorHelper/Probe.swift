@@ -21,10 +21,32 @@ let client = CollectorClient(service: args[1], signingCertificate: args[2])
 switch args[3] {
 case "reject":
     expect(.untrusted, client.ping)
-case "timeout":
-    let start = ProcessInfo.processInfo.systemUptime
-    expect(.timeout, client.ping)
-    guard ProcessInfo.processInfo.systemUptime - start < 4 else { fail("Unbounded timeout") }
+case "dropped":
+    // XPC drops an untrusted sender before the service can reply.
+    expect(.unavailable, client.ping)
+case "session":
+    while let op = readLine() {
+        switch op {
+        case "ping":
+            do { try client.ping() } catch { fail("Ping failed: \(error)") }
+        case "parallel":
+            DispatchQueue.concurrentPerform(iterations: 16) { i in
+                if i.isMultiple(of: 2) {
+                    do { try client.ping() } catch { fail("Concurrent ping failed: \(error)") }
+                } else {
+                    expect(.invalidRequest) { _ = try client.ram(combined: false, limit: 16) }
+                }
+            }
+        case "timeout":
+            let start = ProcessInfo.processInfo.systemUptime
+            expect(.timeout, client.ping)
+            guard (1.9..<4).contains(ProcessInfo.processInfo.systemUptime - start) else { fail("Unexpected timeout") }
+        default: exit(2)
+        }
+        print(op)
+        fflush(stdout)
+    }
+    exit(0)
 case "scan":
     do {
         try client.ping()

@@ -14,11 +14,8 @@ final class ClientTrust {
     }
 
     func accepts(_ message: xpc_object_t, from peer: xpc_connection_t) -> Bool {
-        // Always authenticate the message itself, never a code object looked up by PID.
-        var code: SecCode?
-        guard xpc_connection_get_euid(peer) == uid,
-              SecCodeCreateWithXPCMessage(message, [], &code) == errSecSuccess,
-              let code, SecCodeCheckValidity(code, [], expected) == errSecSuccess else { return false }
+        // XPC enforces the signing requirement even on cache hits.
+        guard xpc_connection_get_euid(peer) == uid else { return false }
 
         // Cache only the expensive bundle/resource validation, for one process instance.
         let pid = xpc_connection_get_pid(peer)
@@ -32,9 +29,11 @@ final class ClientTrust {
         lock.lock()
         defer { lock.unlock() }
         if verified?.pid == pid, verified?.start == usage.ri_proc_start_abstime { return true }
+        var code: SecCode?
         var bundle: SecStaticCode?
         let flags = SecCSFlags(rawValue: kSecCSStrictValidate | kSecCSCheckNestedCode | kSecCSCheckAllArchitectures)
-        guard SecCodeCopyStaticCode(code, [], &bundle) == errSecSuccess, let bundle,
+        guard SecCodeCreateWithXPCMessage(message, [], &code) == errSecSuccess, let code,
+              SecCodeCopyStaticCode(code, [], &bundle) == errSecSuccess, let bundle,
               SecStaticCodeCheckValidity(bundle, flags, expected) == errSecSuccess else { return false }
         verified = (pid, usage.ri_proc_start_abstime)
         return true
