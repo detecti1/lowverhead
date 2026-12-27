@@ -45,12 +45,8 @@ internal class Settings: NSStackView, Settings_v, NSTableViewDelegate, NSTableVi
     private var footerView: NSStackView? = nil
     private var deleteButton: NSButton? = nil
     
-    private var ntpSync: Bool = false
-    
     public init(_ module: ModuleType) {
         self.title = module.stringValue
-        
-        self.ntpSync = Store.shared.bool(key: "\(self.title)_ntpSync", defaultValue: self.ntpSync)
         
         super.init(frame: NSRect.zero)
         
@@ -119,7 +115,7 @@ internal class Settings: NSStackView, Settings_v, NSTableViewDelegate, NSTableVi
         self.addArrangedSubview(PreferencesSection([
             PreferencesRow(localizedString("Sync with NTP server"), component: self.switchView(
                 action: #selector(self.toggleNTPSync),
-                state: self.ntpSync
+                state: ClockReader.ntpEnabled
             ))
         ]))
         
@@ -323,8 +319,7 @@ internal class Settings: NSStackView, Settings_v, NSTableViewDelegate, NSTableVi
         NSWorkspace.shared.open(URL(string: "https://www.nsdateformatter.com")!)
     }
     @objc func toggleNTPSync(_ sender: NSControl) {
-        self.ntpSync = controlState(sender)
-        Store.shared.set(key: "\(self.title)_ntpSync", value: self.ntpSync)
+        ClockReader.ntpEnabled = controlState(sender)
         self.callback()
     }
 }
