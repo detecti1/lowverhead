@@ -25,7 +25,13 @@ launchctl() {
 chown() { :; }
 sudo() {
     shift 4
-    if [[ $1 == /bin/cat ]]; then "$@"; else [[ $2 == --collector-check && ! -e $TEST_ROOT/fail ]]; fi
+    if [[ $1 == /bin/cat ]]; then "$@"; return; fi
+    [[ $2 == --collector-check ]] || return 1
+    # Consume the failure only when the new job reaches its handshake.
+    if [[ -e $TEST_ROOT/fail ]]; then
+        rm "$TEST_ROOT/fail"
+        return 1
+    fi
 }
 MOCK
 # Reject a changed fixture rather than accidentally using system paths or privilege escalation.
@@ -37,12 +43,15 @@ digest=$(plutil -extract LowverheadCollectorSHA256 raw "$app/Contents/Info.plist
 other=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 manage() { /bin/bash "$script" "$1" "${2:-$EUID}" "$app" "${3:-$pin}" "${4:-$digest}"; }
 reject() { if manage "$@"; then echo "Unexpected success: $1" >&2; exit 1; fi; }
+reject_handshake() {
+    touch "$TEST_ROOT/fail"
+    reject install
+    [[ ! -e $TEST_ROOT/fail ]] || { echo "Install failed before handshake" >&2; exit 1; }
+}
 reject install "$EUID" "$pin" "$other$other"
 reject install "$EUID" "$pin" "${other}${other:0:24}"
-touch "$TEST_ROOT/fail"
-reject install
+reject_handshake
 [[ ! -e $plist && ! -e $binary && ! -e $TEST_ROOT/loaded ]] || exit 1
-rm "$TEST_ROOT/fail"
 manage install
 [[ -e $TEST_ROOT/loaded && $(stat -f %Lp "$plist") == 644 && $(stat -f %Lp "$binary") == 755 ]] || exit 1
 reject remove $((EUID + 1))
@@ -53,13 +62,15 @@ plutil -remove ProgramArguments.2 "$plist"
 plutil -insert ProgramArguments.2 -string "$other" "$plist"
 [[ $(plutil -extract ProgramArguments.3 raw "$plist") == "$EUID" ]] || exit 1
 cp "$plist" "$work/previous"
-touch "$TEST_ROOT/fail"
-reject install
+# The simulated job never executes this file. Distinguish it from the upgrade.
+printf 'legacy collector fixture\n' > "$work/previous-binary"
+cp "$work/previous-binary" "$binary"
+reject_handshake
 cmp "$plist" "$work/previous"
-cmp "$binary" "$app/Contents/Helpers/LowverheadCollector"
+cmp "$binary" "$work/previous-binary"
 [[ -e $TEST_ROOT/loaded ]] || exit 1
-rm "$TEST_ROOT/fail"
 manage install
+cmp "$binary" "$app/Contents/Helpers/LowverheadCollector"
 [[ $(plutil -extract ProgramArguments.2 raw "$plist") == "$pin" ]] || exit 1
 manage remove
 [[ ! -e $plist && ! -e $binary && ! -e $TEST_ROOT/loaded ]] || exit 1
