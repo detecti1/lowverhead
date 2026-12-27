@@ -4,6 +4,21 @@ import Kit
 _ = NSApplication.shared
 NSApp.setActivationPolicy(.prohibited)
 
+func fail(_ message: String) -> Never {
+    fputs("FAIL: \(message)\n", stderr)
+    exit(1)
+}
+
+// CombinedView can already be observing before the first widget accesses shared.
+// Run this before creating any widgets, including when every display is asleep.
+MainActor.assumeIsolated {
+    let observer = NotificationCenter.default.addObserver(forName: MenuDisplay.changed, object: nil, queue: nil) { _ in
+        fail("MenuDisplay broadcast its initial state before shared was ready")
+    }
+    _ = MenuDisplay.shared
+    NotificationCenter.default.removeObserver(observer)
+}
+
 func flush() {
     RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.025))
 }

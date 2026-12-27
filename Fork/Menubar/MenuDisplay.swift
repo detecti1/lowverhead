@@ -5,7 +5,8 @@ import AppKit
 public final class MenuDisplay: NSObject {
     public static let shared = MenuDisplay()
     public nonisolated static let changed = Notification.Name("LowverheadMenuDisplayChanged")
-    public private(set) var asleep = false
+    // A synchronous change notification during initialization can re-enter shared.
+    public private(set) var asleep = MenuDisplay.allDisplaysAsleep()
     private let pending = NSHashTable<NSView>.weakObjects()
     var pendingCount: Int { pending.count }
 
@@ -17,19 +18,20 @@ public final class MenuDisplay: NSObject {
         workspace.addObserver(self, selector: #selector(refresh), name: NSWorkspace.didWakeNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(refresh),
                                                name: NSApplication.didChangeScreenParametersNotification, object: nil)
-        refresh()
     }
 
     @objc private func wake() { setAsleep(false) }
 
-    @objc private func refresh() {
+    @objc private func refresh() { setAsleep(Self.allDisplaysAsleep()) }
+
+    private static func allDisplaysAsleep() -> Bool {
         // Online displays include sleeping displays. An empty or changing list is inconclusive.
         var count: UInt32 = 0
-        guard CGGetOnlineDisplayList(0, nil, &count) == .success, count > 0 else { return wake() }
+        guard CGGetOnlineDisplayList(0, nil, &count) == .success, count > 0 else { return false }
         var displays = [CGDirectDisplayID](repeating: 0, count: Int(count) + 1)
         var received: UInt32 = 0
-        guard CGGetOnlineDisplayList(count + 1, &displays, &received) == .success, received == count else { return wake() }
-        setAsleep(displays.prefix(Int(count)).allSatisfy { CGDisplayIsAsleep($0) != 0 })
+        guard CGGetOnlineDisplayList(count + 1, &displays, &received) == .success, received == count else { return false }
+        return displays.prefix(Int(count)).allSatisfy { CGDisplayIsAsleep($0) != 0 }
     }
 
     func deferDisplay(_ view: NSView) -> Bool {
