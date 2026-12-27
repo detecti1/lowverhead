@@ -18,8 +18,8 @@ public struct Network_entry: TimelineEntry {
     public static let kind = "NetworkWidget"
     public static var snapshot: Network_entry = Network_entry(value: Network_Usage(
         bandwidth: Bandwidth(upload: 1_238_400, download: 18_732_000),
-        raddr: Network_addr(v4: "192.168.0.1"),
-        interface: Network_interface(displayName: "Stats"),
+        laddr: Network_addr(v4: "192.168.0.1"),
+        interface: Network_interface(displayName: "en0"),
         status: true
     ), isPreview: true)
     
@@ -106,15 +106,15 @@ public struct NetworkWidget: Widget {
                                 }
                             }
                             HStack {
-                                Text("IP").font(.system(size: 12, weight: .regular)).foregroundColor(.secondary)
+                                Text(localizedString("Local IP")).font(.system(size: 12, weight: .regular)).foregroundColor(.secondary)
                                 Spacer()
-                                if let raddr = value.raddr.v6 {
-                                    Text(raddr)
+                                if let v4 = value.laddr.v4 {
+                                    Text(v4)
+                                } else if let v6 = value.laddr.v6 {
+                                    Text(v6)
                                         .font(.system(size: 8))
                                         .multilineTextAlignment(.trailing)
                                         .frame(maxWidth: .infinity, alignment: .center)
-                                } else if let raddr = value.raddr.v4 {
-                                    Text(raddr)
                                 } else {
                                     Text("Unknown")
                                 }

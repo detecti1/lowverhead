@@ -528,6 +528,7 @@
 "Add new clock" = "加入新時鐘";
 "Delete selected clock" = "刪除所選時鐘";
 "Help with datetime format" = "時間日期格式說明";
+"Connectivity check" = "連線檢測";
 "Sync with NTP server" = "與 NTP 伺服器同步"; // translategemma:4b
 "Previous month" = "上個月"; // gemma4:31b
 "Next month" = "下個月"; // gemma4:31b

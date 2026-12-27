@@ -181,9 +181,6 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
     private var VPNMode: Bool {
         get { Store.shared.bool(key: "Network_VPNMode", defaultValue: false) }
     }
-    private var publicIPState: Bool {
-        get { Store.shared.bool(key: "Network_publicIP", defaultValue: true) }
-    }
     
     private var usageResetInterval: AppUpdateInterval? {
         AppUpdateInterval(rawValue: Store.shared.string(key: "Network_usageReset", defaultValue: AppUpdateInterval.never.rawValue))
@@ -220,7 +217,6 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
         self.reachability.reachable = { [weak self] in
             guard let self else { return }
             if self.active {
-                self.getPublicIP()
                 self.getDetails()
                 self.getWiFiDetails()
             }
@@ -238,20 +234,20 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
             }
         }
         
-        NotificationCenter.default.addObserver(self, selector: #selector(self.refreshPublicIP), name: .refreshPublicIP, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(self.resetTotalNetworkUsage), name: .resetTotalNetworkUsage, object: nil)
         
         DispatchQueue.global(qos: .background).asyncAfter(deadline: .now() + 1) { [weak self] in
             guard let self else { return }
             if self.active {
-                self.getPublicIP()
                 self.getDetails()
             }
         }
         
-        if let usage = self.value {
+        if var usage = self.value {
+            usage.raddr = Network_addr()
+            usage.bandwidth = Bandwidth()
+            self.value = usage
             self.usage = usage
-            self.usage.bandwidth = Bandwidth()
         }
         
         self.checkUsageReset()
@@ -660,41 +656,6 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
         }
     }
     
-    private func getPublicIP() {
-        guard self.publicIPState else { return }
-        
-        struct Addr_s: Decodable {
-            let ipv4: String?
-            let ipv6: String?
-            let country: String?
-        }
-        
-        DispatchQueue.global(qos: .userInitiated).async {
-            let response = syncShell("curl -s -4 https://ip.mac-stats.com")
-            if !response.isEmpty, let data = response.data(using: .utf8),
-               let addr = try? JSONDecoder().decode(Addr_s.self, from: data) {
-                if let ip = addr.ipv4, self.isIPv4(ip) {
-                    self.usage.raddr.v4 = ip
-                }
-                if let countryCode = addr.country {
-                    self.usage.raddr.countryCode = countryCode
-                }
-            }
-        }
-        DispatchQueue.global(qos: .userInitiated).async {
-            let response = syncShell("curl -s -6 https://ip.mac-stats.com")
-            if !response.isEmpty, let data = response.data(using: .utf8),
-               let addr = try? JSONDecoder().decode(Addr_s.self, from: data) {
-                if let ip = addr.ipv6, !self.isIPv4(ip) {
-                    self.usage.raddr.v6 = ip
-                }
-                if let countryCode = addr.country {
-                    self.usage.raddr.countryCode = countryCode
-                }
-            }
-        }
-    }
-    
     private func getBytesInfo() -> Bandwidth? {
         let index = if_nametoindex(self.interfaceID)
         guard index != 0 else { return nil }
@@ -730,20 +691,6 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
         }
         
         return nil
-    }
-    
-    private func isIPv4(_ ip: String) -> Bool {
-        let arr = ip.split(separator: ".").compactMap{ Int($0) }
-        return arr.count == 4 && arr.filter{ $0 >= 0 && $0 < 256}.count == 4
-    }
-    
-    @objc func refreshPublicIP() {
-        self.usage.raddr.v4 = nil
-        self.usage.raddr.v6 = nil
-        
-        DispatchQueue.global(qos: .background).async {
-            self.getPublicIP()
-        }
     }
     
     private func nextUsageReset(after date: Date) -> Date? {
@@ -976,10 +923,20 @@ internal class ConnectivityReader: Reader<Network_Connectivity> {
     private let identifier = UInt16.random(in: 0..<UInt16.max)
     private var fingerprint: UUID = UUID()
     
-    private var ICMPHost: String {
+    static var enabled: Bool {
+        get { Store.shared.bool(key: "Network_connectivityEnabled", defaultValue: false) }
+        set { Store.shared.set(key: "Network_connectivityEnabled", value: newValue) }
+    }
+    static var configured: Bool {
+        Self.enabled && !(Self.connectivityMode == .http ? Self.HTTPHost : Self.ICMPHost).isEmpty
+    }
+    static var pendingStatus: String {
+        localizedString(Self.configured ? "Unknown" : "Disabled")
+    }
+    private static var ICMPHost: String {
         Store.shared.string(key: "Network_ICMPHost", defaultValue: "1.1.1.1")
     }
-    private var HTTPHost: String {
+    private static var HTTPHost: String {
         Store.shared.string(key: "Network_HTTPHost", defaultValue: "https://captive.apple.com")
     }
     
@@ -992,7 +949,7 @@ internal class ConnectivityReader: Reader<Network_Connectivity> {
         case http
     }
     
-    private var connectivityMode: ConnectivityMode {
+    private static var connectivityMode: ConnectivityMode {
         ConnectivityMode(rawValue: Store.shared.string(key: "Network_connectivityMode", defaultValue: "http")) ?? .http
     }
     
@@ -1020,7 +977,7 @@ internal class ConnectivityReader: Reader<Network_Connectivity> {
         set { self.variablesQueue.sync { self._isPinging = newValue } }
     }
     
-    private var isPreparing: Bool = false
+    private var resolvingHost: CFHost?
     
     private var _latency: Double? = nil
     private var latency: Double? {
@@ -1040,7 +997,7 @@ internal class ConnectivityReader: Reader<Network_Connectivity> {
         set { self.variablesQueue.sync { self._jitter = newValue } }
     }
     
-    var start: DispatchTime? = nil
+    private var pingStart: DispatchTime? = nil
     
     private struct ICMPHeader {
         public var type: UInt8
@@ -1065,7 +1022,13 @@ internal class ConnectivityReader: Reader<Network_Connectivity> {
     }
     
     override func setup() {
+        self.value = nil
         self.setInterval(Store.shared.int(key: "Network_updateICMPInterval", defaultValue: 1))
+    }
+
+    override func start() {
+        guard Self.configured else { return }
+        super.start()
     }
     
     deinit {
@@ -1083,17 +1046,19 @@ internal class ConnectivityReader: Reader<Network_Connectivity> {
     }
     
     private func prepare() {
-        guard !self.isPreparing else { return }
-        self.isPreparing = true
-        let host = self.ICMPHost
+        guard self.resolvingHost == nil else { return }
+        let host = Self.ICMPHost
+        let resolver = CFHostCreateWithName(nil, host as CFString).takeRetainedValue()
+        self.resolvingHost = resolver
         let generation = self.generation
         
         DispatchQueue.global(qos: .background).async {
-            let addr = self.resolve(host)
+            guard self.active, Self.enabled, Self.connectivityMode == .icmp, Self.ICMPHost == host else { return }
+            let addr = self.resolve(resolver)
             DispatchQueue.main.async {
                 guard self.generation == generation else { return }
-                self.isPreparing = false
-                guard self.active, self.connectivityMode == .icmp, self.ICMPHost == host, let addr else { return }
+                self.resolvingHost = nil
+                guard self.active, Self.enabled, Self.connectivityMode == .icmp, Self.ICMPHost == host, let addr else { return }
                 self.lastHost = host
                 self.addr = addr
                 self.icmpCheck()
@@ -1106,13 +1071,13 @@ internal class ConnectivityReader: Reader<Network_Connectivity> {
             DispatchQueue.main.async { self.read() }
             return
         }
-        guard self.active else { return }
-        if self.connectivityMode == .http {
+        guard self.active, Self.enabled else { return }
+        if Self.connectivityMode == .http {
             if self.socket != nil { self.closeConn() }
-            guard !self.HTTPHost.isEmpty else { return }
+            guard !Self.HTTPHost.isEmpty else { return }
             self.httpCheck()
         } else {
-            guard !self.ICMPHost.isEmpty else {
+            guard !Self.ICMPHost.isEmpty else {
                 if self.socket != nil {
                     self.closeConn()
                 }
@@ -1138,7 +1103,7 @@ internal class ConnectivityReader: Reader<Network_Connectivity> {
         guard !self.isPinging else { return }
         self.isPinging = true
         
-        let urlString = self.HTTPHost.hasPrefix("http://") || self.HTTPHost.hasPrefix("https://") ? self.HTTPHost : "https://\(self.HTTPHost)"
+        let urlString = Self.HTTPHost.hasPrefix("http://") || Self.HTTPHost.hasPrefix("https://") ? Self.HTTPHost : "https://\(Self.HTTPHost)"
         guard let url = URL(string: urlString) else {
             self.status = false
             self.isPinging = false
@@ -1181,7 +1146,7 @@ internal class ConnectivityReader: Reader<Network_Connectivity> {
     }
     
     private func icmpCheck() {
-        if self.addr == nil || self.lastHost != self.ICMPHost {
+        if self.addr == nil || self.lastHost != Self.ICMPHost {
             self.prepare()
             return
         }
@@ -1193,9 +1158,10 @@ internal class ConnectivityReader: Reader<Network_Connectivity> {
         let timer = Timer(timeInterval: self.timeout, target: self, selector: #selector(self.timeoutCallback), userInfo: nil, repeats: false)
         RunLoop.main.add(timer, forMode: .common)
         self.timeoutTimer = timer
-        self.start = DispatchTime.now()
+        self.pingStart = DispatchTime.now()
         
         DispatchQueue.global(qos: .background).async { [timeout] in
+            guard Self.enabled, CFSocketIsValid(socket) else { return }
             CFSocketSendData(socket, addr as CFData, data as CFData, timeout)
         }
     }
@@ -1209,7 +1175,7 @@ internal class ConnectivityReader: Reader<Network_Connectivity> {
         guard let data = data, self.validateResponse(data) else { return }
         let end = DispatchTime.now()
         
-        self.latency = Double(end.uptimeNanoseconds - (self.start?.uptimeNanoseconds ?? 0)) / 1_000_000
+        self.latency = Double(end.uptimeNanoseconds - (self.pingStart?.uptimeNanoseconds ?? 0)) / 1_000_000
         
         if let prev = self.previousLatency {
             let d = abs((self.latency ?? 0) - prev)
@@ -1348,9 +1314,18 @@ internal class ConnectivityReader: Reader<Network_Connectivity> {
             CFSocketInvalidate(socket)
             self.socket = nil
         }
+        self.value = nil
+        self.status = nil
+        self.previousLatency = nil
+        self.latency = nil
+        self.jitter = nil
+        self.wrapper = Network_Connectivity()
         self.addr = nil
         self.generation &+= 1
-        self.isPreparing = false
+        if let resolver = self.resolvingHost {
+            CFHostCancelInfoResolution(resolver, .addresses)
+            self.resolvingHost = nil
+        }
         self.isPinging = false
         self.httpTask?.cancel()
         self.httpTask = nil
@@ -1360,9 +1335,8 @@ internal class ConnectivityReader: Reader<Network_Connectivity> {
         self.timeoutTimer = nil
     }
     
-    private func resolve(_ host: String) -> Data? {
+    private func resolve(_ cfhost: CFHost) -> Data? {
         var streamError = CFStreamError()
-        let cfhost = CFHostCreateWithName(nil, host as CFString).takeRetainedValue()
         let status = CFHostStartInfoResolution(cfhost, .addresses, &streamError)
         guard status else { return nil }
         var success: DarwinBoolean = false

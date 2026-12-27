@@ -153,8 +153,6 @@ public class Network: Module {
     private var processReader: ProcessReader? = nil
     private var connectivityReader: ConnectivityReader? = nil
     
-    private let ipUpdater = NSBackgroundActivityScheduler(identifier: "eu.exelban.Stats.Network.IP")
-    
     private var widgetActivationThresholdState: Bool {
         Store.shared.bool(key: "\(self.config.name)_widgetActivationThresholdState", defaultValue: false)
     }
@@ -164,11 +162,8 @@ public class Network: Module {
     private var widgetActivationThresholdSize: SizeUnit {
         SizeUnit.fromString(Store.shared.string(key: "\(self.name)_widgetActivationThresholdSize", defaultValue: SizeUnit.MB.key))
     }
-    private var publicIPRefreshInterval: String {
-        Store.shared.string(key: "\(self.name)_publicIPRefreshInterval", defaultValue: "never")
-    }
     private var textValue: String {
-        Store.shared.string(key: "\(self.name)_textWidgetValue", defaultValue: "$addr.public - $status")
+        Store.shared.string(key: "\(self.name)_textWidgetValue", defaultValue: "$addr.private - $status")
     }
     
     private var systemWidgetsUpdatesState: Bool {
@@ -195,7 +190,10 @@ public class Network: Module {
         self.usageReader = UsageReader(.network, history: true) { [weak self] value in
             guard let self, var value else { return }
             // The reader replays its saved snapshot during initialization.
-            if self.usageReader == nil { value.bandwidth = Bandwidth() }
+            if self.usageReader == nil {
+                value.bandwidth = Bandwidth()
+                value.raddr = Network_addr()
+            }
             self.usageCallback(value)
         }
         self.popupView.locationPermissionAction = { [weak self] in
@@ -207,7 +205,9 @@ public class Network: Module {
             self.previewView.processCallback(list)
         }
         self.connectivityReader = ConnectivityReader(.network) { [weak self] value in
-            self?.connectivityCallback(value)
+            // Ignore the persisted result replayed by Reader before a live check.
+            guard let self, self.enabled, self.connectivityReader != nil else { return }
+            self.connectivityCallback(value)
         }
         
         self.settingsView.callbackWhenUpdateNumberOfProcesses = { [weak self] in
@@ -226,23 +226,18 @@ public class Network: Module {
         self.settingsView.usageResetCallback = { [weak self] in
             self?.setUsageReset()
         }
-        self.settingsView.connectivityHostCallback = { [weak self] isDisabled in
-            self?.connectivityReader?.closeConn()
-            if isDisabled {
-                self?.popupView.resetConnectivityView()
-                self?.connectivityCallback(Network_Connectivity(status: false))
-            }
+        self.settingsView.connectivityCallback = { [weak self] in
+            guard let self, let reader = self.connectivityReader else { return }
+            reader.stop()
+            self.connectivityCallback(nil)
+            if self.enabled { reader.start() }
         }
         self.settingsView.setInterval = { [weak self] value in
             self?.connectivityReader?.setInterval(value)
         }
-        self.settingsView.publicIPRefreshIntervalCallback = { [weak self] in
-            self?.setIPUpdater()
-        }
-        
         self.setReaders([self.usageReader, self.processReader, self.connectivityReader])
         
-        self.setIPUpdater()
+        self.connectivityCallback(nil)
         self.setUsageReset()
     }
     
@@ -289,14 +284,10 @@ public class Network: Module {
                     switch pair.key {
                     case "$addr":
                         switch pair.value {
-                        case "public": replacement = value.raddr.v4 ?? value.raddr.v6 ?? "-"
-                        case "publicV4": replacement = value.raddr.v4 ?? "-"
-                        case "publicV6": replacement = value.raddr.v6 ?? "-"
+                        case "public", "publicV4", "publicV6", "countryCode", "flag": replacement = "-"
                         case "private": replacement = value.laddr.v4 ?? value.laddr.v6 ?? "-"
                         case "privateV4": replacement = value.laddr.v4 ?? "-"
                         case "privateV6": replacement = value.laddr.v6 ?? "-"
-                        case "countryCode": replacement = value.raddr.countryCode ?? "-"
-                        case "flag": replacement = value.raddr.countryCode != nil ? countryFlag(value.raddr.countryCode!) : "-"
                         default: return
                         }
                     case "$interface":
@@ -337,10 +328,10 @@ public class Network: Module {
                     case "$type":
                         replacement = value.connectionType?.rawValue ?? "-"
                     case "$icmp":
-                        guard let connectivity = self.connectivityReader?.value else { return }
+                        let connectivity = self.connectivityReader?.value
                         switch pair.value {
-                        case "status": replacement = localizedString(connectivity.status ? "Online" : "Offline")
-                        case "latency": replacement = "\(Int(connectivity.latency)) ms"
+                        case "status": replacement = connectivity.map { localizedString($0.status ? "Online" : "Offline") } ?? ConnectivityReader.pendingStatus
+                        case "latency": replacement = connectivity.map { "\(Int($0.latency)) ms" } ?? "-"
                         default: return
                         }
                     default: return
@@ -361,45 +352,17 @@ public class Network: Module {
         }
     }
     
-    private func connectivityCallback(_ raw: Network_Connectivity?) {
-        guard let value = raw, self.enabled else { return }
-        
+    private func connectivityCallback(_ value: Network_Connectivity?) {
         self.popupView.connectivityCallback(value)
         self.notificationsView.connectivityCallback(value)
         self.previewView.connectivityCallback(value)
         
-        self.menuBar.widgets.filter{ $0.isActive }.forEach { (w: SWidget) in
-            switch w.item {
-            case let widget as DotWidget:
-                let value = value.status ? SColor.secondGreen : SColor.secondRed
-                widget.setValue(value.additional as? NSColor ?? .systemGray)
-            default: break
-            }
+        let color = value.map { $0.status ? SColor.secondGreen : SColor.secondRed }
+        for widget in self.menuBar.widgets {
+            (widget.item as? DotWidget)?.setValue(color?.additional as? NSColor ?? .systemGray)
         }
     }
-    
-    private func setIPUpdater() {
-        self.ipUpdater.invalidate()
-        
-        switch self.publicIPRefreshInterval {
-        case "hour":
-            self.ipUpdater.interval = 60 * 60
-        case "12":
-            self.ipUpdater.interval = 60 * 60 * 12
-        case "24":
-            self.ipUpdater.interval = 60 * 60 * 24
-        default: return
-        }
-        
-        self.ipUpdater.repeats = true
-        self.ipUpdater.schedule { (completion: @escaping NSBackgroundActivityScheduler.CompletionHandler) in
-            guard self.enabled && self.isAvailable() else { return }
-            debug("going to automatically refresh IP address...")
-            NotificationCenter.default.post(name: .refreshPublicIP, object: nil, userInfo: nil)
-            completion(NSBackgroundActivityScheduler.Result.finished)
-        }
-    }
-    
+
     private func setUsageReset() {
         if AppUpdateInterval(rawValue: Store.shared.string(key: "\(self.config.name)_usageReset", defaultValue: AppUpdateInterval.never.rawValue)) == .atStart {
             NotificationCenter.default.post(name: .resetTotalNetworkUsage, object: nil, userInfo: nil)
