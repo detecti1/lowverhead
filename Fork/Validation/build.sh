@@ -35,4 +35,10 @@ if [[ ${2:-release} == test ]]; then
     exit 1
   }
   grep 'Executed ' "$out/xctest.log" | tail -1
+  # Older upstream snapshots have no Lowverhead preview test.
+  if [[ -f Fork/Validation/Sensors/Preview.swift ]]; then
+    xcrun swiftc -F "$products" -I "$products" -I Kit/lldb -I Modules/Sensors \
+      -framework Kit -framework Sensors Fork/Validation/Sensors/Preview.swift -o "$out/preview"
+    CFFIXED_USER_HOME="$out/home" DYLD_FRAMEWORK_PATH="$products" "$out/preview"
+  fi
 fi

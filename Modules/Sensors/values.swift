@@ -118,7 +118,9 @@ public class Sensors_List: Codable, RemoteType, HistoryValues {
     
     var previewSensors: [Sensor_p] {
         let unknown = Store.shared.bool(key: "Sensors_unknown", defaultValue: false)
-        return self.sensors.filter { $0.value.isFinite && (unknown || $0.group != .unknown) }
+        return self.sensors.filter {
+            $0.value.isFinite && (unknown || $0.group != .unknown) && ($0 as? Sensor)?.powerUnavailable != true
+        }
     }
     
     public var historyValues: [String: Double] {
