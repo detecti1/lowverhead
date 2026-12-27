@@ -388,6 +388,7 @@ internal class Popup: PopupWrapper {
     }
     
     private func renderProcesses(_ list: [Disk_process]) {
+        self.processes?.showRankingStatus(.disk)
         if list.count != self.processes?.count { self.processes?.clear("-") }
         
         for i in 0..<list.count {

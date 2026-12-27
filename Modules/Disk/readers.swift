@@ -432,6 +432,7 @@ struct io {
     var write: Int
 }
 
+#if STATS_UPSTREAM
 public class ProcessReader: Reader<[Disk_process]> {
     private let queue = DispatchQueue(label: "eu.exelban.Disk.processReader")
     
@@ -505,6 +506,15 @@ public class ProcessReader: Reader<[Disk_process]> {
         self.callback(processes.suffix(self.numberOfProcesses).reversed())
     }
 }
+#else
+public class ProcessReader: NativeProcessReader<Disk_process> {
+    public init(_ module: ModuleType, callback: @escaping ([Disk_process]?) -> Void = { _ in }) {
+        super.init(module, convert: {
+            Disk_process(pid: $0.pid, name: $0.name, read: $0.read, write: $0.write)
+        }, callback: callback)
+    }
+}
+#endif
 
 internal class SMARTReader: Reader<Disks> {
     private let readLock = NSLock()

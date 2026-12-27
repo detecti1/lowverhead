@@ -386,6 +386,7 @@ internal class Preview: PreviewWrapper {
     }
     
     private func renderProcesses(_ list: [Disk_process]) {
+        self.processes?.showRankingStatus(.disk)
         guard (self.window?.isVisible ?? false) || !self.initializedProcesses, let view = self.processes else { return }
         
         for i in 0..<view.count {
