@@ -5,7 +5,6 @@ import math
 import plistlib
 import statistics
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
 
@@ -47,6 +46,11 @@ def settings(path):
     return dict(version=info["CFBundleShortVersionString"], stored={k: config[k] for k in sorted(keys & config.keys())})
 
 
+def read_samples(path):
+    with path.open() as src:
+        return [{k: (float(v) if "." in v else int(v)) for k, v in row.items()} for row in csv.DictReader(src)]
+
+
 def report(rows, steps):
     if [r["step"] for r in rows] != list(range(steps+1)) or len({r["birth"] for r in rows}) != 1:
         raise ValueError("Incomplete samples or process restarted")
@@ -78,6 +82,7 @@ def main(steps=180):
     binary = folder / "counters"
     subprocess.run(["xcrun", "clang", "-O2", "-Wall", "-Werror", str(HERE / "counters.c"), "-o", binary], check=True)
     start = inventory()
+    executables = {k: start[k][2].stat() for k in APPS}
     config = {name: settings(start[name][2]) for name in APPS}
     x, y = (c["stored"] for c in config.values())
     differences = sorted(k for k in x.keys() | y.keys() if x.get(k) != y.get(k))
@@ -89,8 +94,11 @@ def main(steps=180):
     end = inventory()
     if any(start[k][0] != end[k][0] or settings(end[k][2]) != config[k] for k in APPS):
         raise SystemExit("Main process or settings changed")
-    with data.open() as src:
-        rows = [{k: (float(v) if "." in v else int(v)) for k, v in row.items()} for row in csv.DictReader(src)]
+    for name, old in executables.items():
+        new = end[name][2].stat()
+        if (old.st_dev, old.st_ino, old.st_mtime_ns) != (new.st_dev, new.st_ino, new.st_mtime_ns):
+            raise SystemExit(f"{name} was replaced during sampling")
+    rows = read_samples(data)
     result = {}
     for name in sorted(start.keys() | end.keys()):
         if name not in start or name not in end or start[name][0] != end[name][0]:
