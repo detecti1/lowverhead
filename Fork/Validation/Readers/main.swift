@@ -54,6 +54,13 @@ func measure<T>(_ label: String, _ reader: Reader<T>) {
     fflush(stdout)
 }
 
+#if LOWVERHEAD_HOTSPOTS
+if CommandLine.arguments.dropFirst().first == "hotspots" {
+    checkHotspots()
+    exit(0)
+}
+#endif
+
 #if LOWVERHEAD_RANKINGS
 if CommandLine.arguments.dropFirst().first == "intervals" {
     checkIntervals()

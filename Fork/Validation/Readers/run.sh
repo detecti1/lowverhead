@@ -2,8 +2,8 @@
 set -euo pipefail
 out=$(cd "${1:?Pass the Output directory of build.sh HEAD test}" && pwd -P)
 case ${2:-single} in
-  single|cycle|alignment|staggered|rankings|resident|intervals) ;;
-  *) echo "Usage: $0 build-output [single|cycle|alignment|staggered|rankings|resident|intervals]" >&2; exit 2 ;;
+  single|cycle|alignment|staggered|rankings|resident|intervals|hotspots) ;;
+  *) echo "Usage: $0 build-output [single|cycle|alignment|staggered|rankings|resident|intervals|hotspots]" >&2; exit 2 ;;
 esac
 products="$out/DerivedData/Build/Products/Release"
 cd "$(dirname "$0")"
@@ -22,6 +22,9 @@ if [[ -f $out/source/Fork/Integration/ProcessRankings.swift ]]; then
 elif [[ ${2:-single} == rankings || ${2:-single} == intervals ]]; then
   echo 'This check requires a Lowverhead integration build' >&2
   exit 2
+fi
+if [[ ${2:-single} == hotspots ]]; then
+  aliases+=(-DLOWVERHEAD_HOTSPOTS Hotspots.swift)
 fi
 for framework in CPU GPU RAM Disk Net Battery Sensors Clock; do
   aliases+=(-module-alias "Stats$framework=$framework")
