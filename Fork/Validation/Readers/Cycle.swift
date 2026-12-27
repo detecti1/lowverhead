@@ -69,7 +69,7 @@ func cycle() {
 
 // Use the existing Clock alignment option. Deliberately stagger startup to
 // measure the case where independent readers are initially out of phase.
-func alignment(staggered: Bool) {
+func alignment(staggered: Bool, resident: Bool = false) {
     let load = StatsCPU.LoadReader(.CPU, history: true)
     let memory = StatsRAM.UsageReader(.RAM, history: true)
     let sensors = StatsSensors.SensorsReader()
@@ -81,7 +81,7 @@ func alignment(staggered: Bool) {
     gpu.callbackHandler = { _ in counts[3].increment() }
     let readers: [Reader_p] = [load, memory, sensors, gpu]
     var valid = true
-    let order = staggered ? [false, true, true, false] : [true, false, false, true]
+    let order = resident ? [false] : (staggered ? [false, true, true, false] : [true, false, false, true])
     for aligned in order {
         load.alignToSecondBoundary = aligned
         memory.alignToSecondBoundary = aligned
@@ -99,7 +99,8 @@ func alignment(staggered: Bool) {
         RunLoop.main.run(until: base.addingTimeInterval(14.94))
         let after = Counters()
         let samples = counts.map { $0.take() }
-        after.report("staggered=\(staggered) aligned=\(aligned) samples=\(samples)", since: before)
+        let mode = resident ? "resident" : "staggered=\(staggered) clockAlignment=\(aligned)"
+        after.report("\(mode) samples=\(samples)", since: before)
         valid = valid && samples.allSatisfy { $0 == 12 }
         readers.forEach { $0.stop() }
     }

@@ -54,6 +54,18 @@ func measure<T>(_ label: String, _ reader: Reader<T>) {
     fflush(stdout)
 }
 
+#if LOWVERHEAD_RANKINGS
+if CommandLine.arguments.dropFirst().first == "rankings" {
+    checkRankings()
+    exit(0)
+}
+#endif
+
+if CommandLine.arguments.dropFirst().first == "resident" {
+    alignment(staggered: true, resident: true)
+    exit(0)
+}
+
 if let mode = CommandLine.arguments.dropFirst().first, ["alignment", "staggered"].contains(mode) {
     alignment(staggered: mode == "staggered")
     exit(0)
@@ -75,10 +87,14 @@ measure("clock.local", StatsClock.ClockReader(.clock))
 measure("gpu.info", StatsGPU.InfoReader(.GPU))
 measure("sensors", StatsSensors.SensorsReader())
 measure("net.interface", StatsNet.UsageReader(.network))
+#if !LOWVERHEAD_RANKINGS
 measure("cpu.process", StatsCPU.ProcessReader(.CPU))
 measure("disk.process", StatsDisk.ProcessReader(.disk))
-measure("net.process", StatsNet.ProcessReader(.network))
 measure("ram.process", StatsRAM.ProcessReader(.RAM))
 Store.shared.set(key: "RAM_combinedProcesses", value: true)
 measure("ram.combined", StatsRAM.ProcessReader(.RAM))
+#else
+print("Use rankings for the asynchronous process readers and --collector-verify for live data")
+#endif
+measure("net.process", StatsNet.ProcessReader(.network))
 measure("battery.process", StatsBattery.ProcessReader(.battery))

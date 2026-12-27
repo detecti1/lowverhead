@@ -1,0 +1,74 @@
+import Foundation
+@testable import Kit
+@testable import StatsCPU
+@testable import StatsRAM
+@testable import StatsDisk
+
+private func require(_ condition: Bool, _ reason: String) {
+    guard condition else { fputs("Ranking regression: \(reason)\n", stderr); exit(1) }
+}
+
+private func waitUntil(_ ready: () -> Bool, _ reason: String) {
+    let limit = Date(timeIntervalSinceNow: 2)
+    while !ready() && Date() < limit {
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
+    }
+    require(ready(), reason)
+}
+
+private func check<Row: Codable>(_ reader: NativeProcessReader<Row>, _ kind: ModuleType, _ matches: @escaping (Row) -> Bool) {
+    reader.setInterval(30)
+    var callbacks = [[Row]]()
+    reader.callbackHandler = { if let rows = $0 { callbacks.append(rows) } }
+    reader.lock()
+    reader.start()
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
+    require(callbacks.isEmpty && !reader.active, "hidden read")
+    reader.unlock()
+    reader.start()
+    // The isolated probe has no trusted service hash, so this exercises the actual rejection path.
+    waitUntil({ callbacks.count == 1 }, "missing rejection callback")
+    require(callbacks[0].isEmpty && RankingService.header(kind) != localizedString("Process"), "stale rows")
+
+    let entered = DispatchSemaphore(value: 0)
+    let release = DispatchSemaphore(value: 0)
+    var tokens = [UUID]()
+    reader.fetch = { module, token, limit, combined in
+        require(module == kind && limit == (kind == .disk ? 5 : 8) && combined == (kind == .RAM), "settings")
+        tokens.append(token)
+        if tokens.count == 1 {
+            entered.signal()
+            _ = release.wait(timeout: .now() + 2)
+        }
+        return [.init(pid: 123, name: "fixture", usage: 27.5, read: 17, write: 29)]
+    }
+    reader.read()
+    require(entered.wait(timeout: .now() + 1) == .success, "scan did not start")
+    reader.pause()
+    callbacks.removeAll()
+    release.signal()
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
+    require(callbacks.isEmpty && reader.value == nil, "late callback after pause")
+    reader.start()
+    waitUntil({ !callbacks.isEmpty }, "missing resume callback")
+    require(tokens.count == 2 && tokens[0] != tokens[1], "baseline not reset")
+    require(callbacks.count == 1 && callbacks[0].count == 1 && matches(callbacks[0][0]), "model conversion")
+    require(RankingService.header(kind) == localizedString("Process"), "error not cleared")
+    reader.stop()
+    require(reader.value == nil && callbacks.last?.isEmpty == true, "stale data after stop")
+    print(kind.stringValue, "passed hidden, unavailable, delayed reply, pause, resume and stop")
+}
+
+func checkRankings() {
+    let store = Store.shared
+    store.copyStatsPreferences(["RAM_combinedProcesses": true, "LowverheadCollectorReady": true,
+                                "access_token": "fixture", "Clock_ntpEnabled": true, "Network_connectivityEnabled": true,
+                                "fan_1": 3000, "NSWindow Frame": "fixture", "remote_machine": "fixture"])
+    for key in ["LowverheadCollectorReady", "access_token", "Clock_ntpEnabled", "Network_connectivityEnabled",
+                "fan_1", "NSWindow Frame", "remote_machine"] {
+        require(!store.exist(key: key), "migrated excluded preference \(key)")
+    }
+    check(StatsCPU.ProcessReader(.CPU), .CPU) { $0.usage == 27.5 && $0.pid == 123 }
+    check(StatsRAM.ProcessReader(.RAM), .RAM) { $0.usage == 27.5 && $0.name == "fixture" }
+    check(StatsDisk.ProcessReader(.disk), .disk) { $0.read == 17 && $0.write == 29 && $0.pid == 123 }
+}
