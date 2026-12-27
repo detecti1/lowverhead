@@ -150,6 +150,16 @@ public protocol widget_p: NSView {
 }
 
 open class WidgetWrapper: NSView, widget_p {
+    var menuDisplay: MenuDisplay?
+
+    open override var needsDisplay: Bool {
+        get { super.needsDisplay }
+        set {
+            if newValue, self.menuDisplay?.deferDisplay(self) == true { return }
+            super.needsDisplay = newValue
+        }
+    }
+
     public var type: widget_t
     public var title: String
     public var widthHandler: (() -> Void)? = nil
@@ -425,6 +435,7 @@ public class MenuBar {
     }
     
     public func append(_ widget: SWidget) {
+        DispatchQueue.main.async { (widget.item as? WidgetWrapper)?.menuDisplay = .shared }
         widget.toggleCallback = { [weak self] (type, state) in
             if let s = self, s.oneView {
                 if state, let w = s.activeWidgets.first(where: { $0.type == type }) {

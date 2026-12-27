@@ -294,7 +294,7 @@ public class NetworkChart: WidgetWrapper {
             self.points.append((upload, download))
         }
         DispatchQueue.main.async(execute: {
-            if self.window?.isVisible ?? false {
+            if self.window?.isVisible == true, self.menuDisplay?.deferDisplay(self) != true {
                 self.display()
             }
         })

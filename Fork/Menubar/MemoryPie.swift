@@ -8,6 +8,7 @@ final class MenuPieView: PieChartView {
     override func setSegments(_ segments: [ColorValue]) {
         if styleOption != nil { latest = segments }
         if styleOption?.enabled == true {
+            if (superview as? WidgetWrapper)?.menuDisplay?.deferDisplay(self) == true { return }
             needsDisplay = true
         } else {
             super.setSegments(segments)

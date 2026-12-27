@@ -214,6 +214,7 @@ public class ChartView: NSView {
     fileprivate func fadeOrDisplay() {
         self.onMain { [weak self] in
             guard let self, self.window?.isVisible ?? false else { return }
+            if (self.superview as? WidgetWrapper)?.menuDisplay?.deferDisplay(self) == true { return }
             if self.animationsAllowed {
                 self.fadeTransition()
             }

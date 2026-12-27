@@ -41,6 +41,7 @@ public class IconWidget: WidgetWrapper {
         self.addSubview(self.imageView)
         
         if !preview && self.fanAnimation {
+            NotificationCenter.default.addObserver(self, selector: #selector(self.updateAnimation), name: MenuDisplay.changed, object: nil)
             self.animationState = Store.shared.bool(key: "\(self.title)_\(self.type.rawValue)_animation", defaultValue: self.animationState)
         }
     }
@@ -57,7 +58,7 @@ public class IconWidget: WidgetWrapper {
     }
     
     @objc private func updateAnimation() {
-        guard self.animationState, self.value, self.window?.isVisible == true else {
+        guard self.animationState, self.value, self.window?.isVisible == true, self.menuDisplay?.asleep != true else {
             self.imageView.layer?.removeAnimation(forKey: "rotation")
             return
         }

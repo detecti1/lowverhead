@@ -60,8 +60,7 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
             m.summaryCallback = { [weak self] module, value in
                 guard let self else { return }
                 self.summary.setValue(for: module, with: value)
-                guard self.status, CombinedModulesWidget.current.isSummaryWidget else { return }
-                self.updateSummary()
+                MainActor.assumeIsolated { self.refreshSummary() }
             }
         }
         
@@ -73,6 +72,7 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
             guard let self else { return event }
             return self.handleAlternateClick(event)
         }
+        NotificationCenter.default.addObserver(self, selector: #selector(self.refreshSummary), name: MenuDisplay.changed, object: nil)
         
         NotificationCenter.default.addObserver(self, selector: #selector(self.listenForStateChange), name: .toggleOneView, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(self.listenForStateChange), name: .pause, object: nil)
@@ -152,6 +152,11 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
         self.menuBarItem?.length = w
     }
     
+    @MainActor @objc private func refreshSummary() {
+        guard !MenuDisplay.shared.asleep, self.status, CombinedModulesWidget.current.isSummaryWidget else { return }
+        self.updateSummary()
+    }
+
     private func updateSummary() {
         guard self.menuBarItem != nil else { return }
         let list = self.activeModules.filter({ $0.config.hasSummary })
