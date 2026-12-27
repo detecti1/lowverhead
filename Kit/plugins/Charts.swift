@@ -278,10 +278,13 @@ public final class LineChartData {
         let n = self.points.count
         guard n > 0 else { return }
         
-        if let stats = self.intervalStatsLocked() {
-            let gap = value.ts.timeIntervalSince(stats.lastTs)
-            if gap >= 2.0, gap > stats.typical * 1.5 {
-                let missing = min(Int((gap / stats.typical).rounded()) - 1, n - 1)
+        // A sub-two-second gap can never insert missing points. Avoid
+        // computing the median of the entire ring on every such append.
+        let last = self.points[self.head == 0 ? n - 1 : self.head - 1]
+        if let last {
+            let gap = value.ts.timeIntervalSince(last.ts)
+            if gap >= 2.0, let typical = self.typicalIntervalLocked(), gap > typical * 1.5 {
+                let missing = min(Int((gap / typical).rounded()) - 1, n - 1)
                 for _ in 0..<max(0, missing) {
                     self.points[self.head] = nil
                     self.head = (self.head + 1) % n
@@ -332,10 +335,9 @@ public final class LineChartData {
         return result
     }
     
-    private func intervalStatsLocked() -> (lastTs: Date, typical: TimeInterval)? {
+    private func typicalIntervalLocked() -> TimeInterval? {
         var deltas: [TimeInterval] = []
         var prev: Date?
-        var lastTs: Date?
         let n = self.points.count
         for i in 0..<n {
             let p = self.points[(self.head + i) % n]
@@ -345,14 +347,13 @@ public final class LineChartData {
                     if d > 0 { deltas.append(d) }
                 }
                 prev = p.ts
-                lastTs = p.ts
             } else {
                 prev = nil
             }
         }
-        guard let lastTs, deltas.count >= 2 else { return nil }
+        guard deltas.count >= 2 else { return nil }
         deltas.sort()
-        return (lastTs, deltas[deltas.count / 2])
+        return deltas[deltas.count / 2]
     }
     
 }
