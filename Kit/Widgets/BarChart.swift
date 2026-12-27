@@ -133,12 +133,12 @@ public class BarChart: WidgetWrapper {
         
         var width: CGFloat = Constants.Widget.margin.x*2
         var x: CGFloat = 0
-        let lineWidth = 1 / (NSScreen.main?.backingScaleFactor ?? 1)
-        let offset = lineWidth / 2
+        // The multi-column Lowverhead style draws its own tracks without a screen query.
+        lazy var lineWidth = 1 / (NSScreen.main?.backingScaleFactor ?? 1)
         
         switch value.count {
         case 0, 1:
-            width += 10 + (offset*2)
+            width += 10 + lineWidth
         case 2:
             width += 22
         case 3...4: // 3,4
@@ -177,6 +177,7 @@ public class BarChart: WidgetWrapper {
             return
         }
 
+        let offset = lineWidth / 2
         let box = NSBezierPath(roundedRect: NSRect(
             x: x + offset,
             y: offset,
