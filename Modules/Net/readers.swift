@@ -342,28 +342,34 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
         self.callback(usage)
     }
     
-    private func readInterfaceStatus(_ interfaceID: String) -> Bool {
+    func readInterfaceStatus(_ interfaceID: String, wifiRate: (String) -> Double? = {
+        CWWiFiClient.shared().interface(withName: $0)?.transmitRate()
+    }) -> Bool {
         var interfaceAddresses: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&interfaceAddresses) == 0 else { return false }
         defer { freeifaddrs(interfaceAddresses) }
 
+        // getifaddrs returns a row per address. Keep every IP but query the link once.
+        var link: UnsafeMutablePointer<ifaddrs>?
         var pointer = interfaceAddresses
         while let current = pointer {
             defer { pointer = current.pointee.ifa_next }
-            if String(cString: current.pointee.ifa_name) == interfaceID {
-                self.updateInterfaceInfo(current, interfaceID: interfaceID)
+            guard String(cString: current.pointee.ifa_name) == interfaceID else { continue }
+            self.getLocalIP(current)
+            if link == nil || current.pointee.ifa_addr?.pointee.sa_family == UInt8(AF_LINK) {
+                link = current
             }
+        }
+        if let link {
+            self.updateInterfaceInfo(link, interfaceID: interfaceID, wifiRate: wifiRate(interfaceID))
         }
         return true
     }
 
-    private func updateInterfaceInfo(_ pointer: UnsafeMutablePointer<ifaddrs>, interfaceID: String) {
+    private func updateInterfaceInfo(_ pointer: UnsafeMutablePointer<ifaddrs>, interfaceID: String, wifiRate: Double?) {
         let status = (pointer.pointee.ifa_flags & UInt32(IFF_UP)) != 0
-        var transmitRate: Double? = nil
-        
-        if let wifiInterface = CWWiFiClient.shared().interface(withName: interfaceID) {
-            transmitRate = wifiInterface.transmitRate()
-        } else if let address = pointer.pointee.ifa_addr, address.pointee.sa_family == UInt8(AF_LINK) {
+        var transmitRate = wifiRate
+        if transmitRate == nil, let address = pointer.pointee.ifa_addr, address.pointee.sa_family == UInt8(AF_LINK) {
             transmitRate = 0
             if let raw = pointer.pointee.ifa_data {
                 let dataPtr = raw.assumingMemoryBound(to: if_data.self)
@@ -385,8 +391,6 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
                 self._usage.interface?.transmitRate = transmitRate
             }
         }
-        
-        self.getLocalIP(pointer)
     }
     
     private func readEthernetTransmitRate(_ interfaceID: String) -> Double? {

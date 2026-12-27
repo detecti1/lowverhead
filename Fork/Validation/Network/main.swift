@@ -124,6 +124,24 @@ usage.read()
 check(usage.usage.processBandwidthUnavailable == nil && usage.usage.bandwidth.download == 0)
 check(usage.usage.laddr.v4 == "127.0.0.1")
 
+// Loopback has link, IPv4 and IPv6 rows. Retain both address families while
+// querying the rate once, including when a valid rate is zero.
+var linkReads = 0
+usage.usage.interface = Network_interface(BSDName: "lo0")
+for rate in [54.0, 0.0] {
+    usage.usage.laddr = Network_addr()
+    linkReads = 0
+    check(usage.readInterfaceStatus("lo0") { id in
+        check(id == "lo0")
+        linkReads += 1
+        return rate
+    })
+    check(linkReads == 1 && usage.usage.interface?.transmitRate == rate)
+    check(usage.usage.laddr.v4 == "127.0.0.1" && usage.usage.laddr.v6 != nil)
+}
+check(usage.readInterfaceStatus("missing-interface") { _ in linkReads += 1; return nil })
+check(linkReads == 1)
+
 store.set(key: "Network_updateInterval", value: 5)
 let ranking = StatsNet.ProcessReader(.network)
 ranking.initStoreValues(title: "Network")
