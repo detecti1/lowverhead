@@ -82,7 +82,7 @@ func makePair() -> (PopupWrapper, Reader_p) {
         connect(reader, to: panel.processCallback)
         return (panel, reader)
     case "Sensors":
-        let panel = StatsSensors.Popup(), reader = StatsSensors.SensorsReader()
+        let panel = StatsSensors.Popup(), reader = StatsSensors.SensorsReader(.sensors)
         panel.setup(reader.list.sensors)
         reader.callbackHandler = { value in
             guard let sensors = value?.sensors else { return }

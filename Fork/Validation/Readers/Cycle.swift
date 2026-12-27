@@ -29,7 +29,7 @@ func cycle() {
     Store.shared.set(key: "RAM_combinedProcesses", value: true)
     let load = StatsCPU.LoadReader(.CPU, history: true)
     let memory = StatsRAM.UsageReader(.RAM, history: true)
-    let sensors = StatsSensors.SensorsReader()
+    let sensors = StatsSensors.SensorsReader(.sensors)
     let processes = StatsRAM.ProcessReader(.RAM)
     let counts = (load: Count(), memory: Count(), sensors: Count(), processes: Count())
     load.callbackHandler = { _ in counts.load.increment() }
@@ -72,7 +72,7 @@ func cycle() {
 func alignment(staggered: Bool, resident: Bool = false) {
     let load = StatsCPU.LoadReader(.CPU, history: true)
     let memory = StatsRAM.UsageReader(.RAM, history: true)
-    let sensors = StatsSensors.SensorsReader()
+    let sensors = StatsSensors.SensorsReader(.sensors)
     let gpu = StatsGPU.InfoReader(.GPU, history: true)
     let counts = [Count(), Count(), Count(), Count()]
     load.callbackHandler = { _ in counts[0].increment() }

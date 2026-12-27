@@ -96,7 +96,7 @@ measure("disk.activity", StatsDisk.ActivityReader(.disk))
 measure("battery.usage", StatsBattery.UsageReader(.battery))
 measure("clock.local", StatsClock.ClockReader(.clock))
 measure("gpu.info", StatsGPU.InfoReader(.GPU))
-measure("sensors", StatsSensors.SensorsReader())
+measure("sensors", StatsSensors.SensorsReader(.sensors))
 measure("net.interface", StatsNet.UsageReader(.network))
 #if !LOWVERHEAD_RANKINGS
 measure("battery.process", StatsBattery.ProcessReader(.battery))

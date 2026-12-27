@@ -40,7 +40,7 @@ func checkHotspots() {
         for _ in 0..<count { rate = wifi.interface(withName: id)?.transmitRate() }
         require(available == (rate != nil), "link type changed")
     }
-    let sensors = StatsSensors.SensorsReader()
+    let sensors = StatsSensors.SensorsReader(.sensors)
     let keys = sensors.list.sensors.filter { !$0.isComputed && $0.group != .unknown && $0.group != .hid }.map(\.key)
     require(!keys.isEmpty, "no sensor keys")
     let power = SensorPowerReader()

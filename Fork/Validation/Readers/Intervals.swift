@@ -127,7 +127,7 @@ func checkIntervals() {
         reader(.RAM, StatsRAM.ProcessReader(.RAM), imported ? 3 : 1)
         reader(.GPU, StatsGPU.InfoReader(.GPU), imported ? 5 : 1)
         reader(.GPU, StatsGPU.ProcessReader(.GPU), imported ? 2 : 1)
-        reader(.sensors, StatsSensors.SensorsReader(), imported ? 3 : 1)
+        reader(.sensors, StatsSensors.SensorsReader(.sensors), imported ? 3 : 1)
         reader(.disk, StatsDisk.CapacityReader(.disk), imported ? 15 : 10)
         reader(.disk, StatsDisk.ActivityReader(.disk), 1)
         reader(.disk, StatsDisk.ProcessReader(.disk), 1)
