@@ -84,6 +84,7 @@ step snapshot snapshot
 if (( !failure )); then cd "$out/source"; fi
 step i18n python3 Kit/scripts/i18n.py
 step branding python3 Fork/Build/branding.py
+step application_samples python3 -B Fork/Validation/Application/test_samples.py -v
 step smc make test-smc
 step collector swift test --package-path Collector -c release
 step xctest_and_preview xctest_and_preview
