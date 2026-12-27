@@ -1,0 +1,43 @@
+{
+  "ar": {
+    "Stats Setup": "إعداد Lowverhead",
+    "Welcome to Stats": "مرحبًا بك في Lowverhead",
+    "welcome_message": "شكرًا لاستخدام Lowverhead، أداة مجانية ومفتوحة المصدر لمراقبة نظام macOS من شريط القوائم.",
+    "Stats was updated to v": "تم تحديث Lowverhead إلى الإصدار v%0",
+    "Pause the Stats": "إيقاف Lowverhead مؤقتًا",
+    "Resume the Stats": "استئناف Lowverhead"
+  },
+  "en": {
+    "Pause the Stats": "Pause Lowverhead",
+    "Resume the Stats": "Resume Lowverhead"
+  },
+  "hi": {
+    "Stats Setup": "Lowverhead सेटअप",
+    "Welcome to Stats": "Lowverhead में आपका स्वागत है",
+    "welcome_message": "Lowverhead का उपयोग करने के लिए धन्यवाद। यह आपके मेनू बार के लिए एक मुफ़्त और ओपन सोर्स macOS सिस्टम मॉनिटर है।",
+    "Pause the Stats": "Lowverhead को रोकें",
+    "Resume the Stats": "Lowverhead फिर से शुरू करें"
+  },
+  "th": {
+    "Stats Setup": "การตั้งค่า Lowverhead"
+  },
+  "uk": {
+    "Stats Setup": "Налаштування Lowverhead"
+  },
+  "zh-Hans": {
+    "Stats Setup": "Lowverhead 设置",
+    "Welcome to Stats": "欢迎使用 Lowverhead",
+    "welcome_message": "感谢你使用 Lowverhead。它是一款免费开源的 macOS 菜单栏系统监视器。",
+    "Stats was updated to v": "Lowverhead 已更新到 v%0",
+    "Pause the Stats": "暂停 Lowverhead",
+    "Resume the Stats": "恢复 Lowverhead"
+  },
+  "zh-Hant": {
+    "Stats Setup": "Lowverhead 設定",
+    "Welcome to Stats": "歡迎使用 Lowverhead",
+    "welcome_message": "感謝您使用 Lowverhead。這款免費開源的工具可讓您在 macOS 選單列中監看系統資源。",
+    "Stats was updated to v": "Lowverhead 已更新至 v%0",
+    "Pause the Stats": "暫停 Lowverhead",
+    "Resume the Stats": "恢復 Lowverhead"
+  }
+}

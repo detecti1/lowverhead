@@ -1,0 +1,54 @@
+{
+  "fill": {
+    "linear-gradient": [
+      "srgb:0.055,0.208,0.290,1.000",
+      "srgb:0.024,0.075,0.157,1.000"
+    ]
+  },
+  "groups": [
+    {
+      "name": "Lowverhead",
+      "layers": [
+        {
+          "name": "Signal",
+          "image-name": "signal.svg",
+          "glass": true,
+          "hidden": false,
+          "position": {
+            "scale": 1,
+            "translation-in-points": [
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "lighting": "individual",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.4
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      },
+      "blend-mode": "normal",
+      "blur-material": null,
+      "hidden": false,
+      "position": {
+        "scale": 1,
+        "translation-in-points": [
+          0,
+          0
+        ]
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared",
+    "circles": [
+      "watchOS"
+    ]
+  }
+}
