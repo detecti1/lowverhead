@@ -30,7 +30,7 @@ private let secondsPerTick: Double = {
 }()
 
 extension ProcessSnapshot {
-    private func requireComplete() throws {
+    package func requireComplete() throws {
         if denied > 0 { throw CollectorError.permissionDenied }
         if failed > 0 { throw CollectorError.scanFailed }
     }

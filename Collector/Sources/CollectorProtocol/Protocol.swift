@@ -1,0 +1,88 @@
+import Collector
+import Foundation
+import XPC
+
+package let collectorService = "local.lowverhead.collector"
+
+package func codeRequirement(_ hash: String) -> String? {
+    guard hash.utf8.count == 40, hash.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) })
+    else { return nil }
+    return "cdhash H\"\(hash)\""
+}
+
+package enum Request {
+    case ping
+    case ram(combined: Bool, limit: Int)
+    case cpu(token: UUID, limit: Int)
+    case disk(token: UUID, limit: Int)
+
+    private enum Operation: Int64 { case ping = 1, ram, cpu, disk }
+    package static let limits = 1...15
+
+    package var message: xpc_object_t {
+        let object = xpc_dictionary_create_empty()
+        let operation: Operation
+        switch self {
+        case .ping:
+            operation = .ping
+        case let .ram(combined, limit):
+            operation = .ram
+            xpc_dictionary_set_bool(object, "combined", combined)
+            xpc_dictionary_set_int64(object, "limit", Int64(limit))
+        case let .cpu(token, limit), let .disk(token, limit):
+            if case .cpu = self { operation = .cpu } else { operation = .disk }
+            withUnsafePointer(to: token.uuid) {
+                $0.withMemoryRebound(to: UInt8.self, capacity: 16) {
+                    xpc_dictionary_set_uuid(object, "token", $0)
+                }
+            }
+            xpc_dictionary_set_int64(object, "limit", Int64(limit))
+        }
+        xpc_dictionary_set_int64(object, "v1", operation.rawValue)
+        return object
+    }
+
+    package init?(_ object: xpc_object_t) {
+        guard xpc_get_type(object) == XPC_TYPE_DICTIONARY,
+              let operation = Operation(rawValue: xpc_dictionary_get_int64(object, "v1")) else { return nil }
+        let count = xpc_dictionary_get_count(object)
+        if operation == .ping {
+            guard count == 1 else { return nil }
+            self = .ping
+            return
+        }
+        let limit = Int(xpc_dictionary_get_int64(object, "limit"))
+        guard count == 3, Self.limits.contains(limit) else { return nil }
+        if operation == .ram {
+            guard let combined = xpc_dictionary_get_value(object, "combined"),
+                  xpc_get_type(combined) == XPC_TYPE_BOOL else { return nil }
+            self = .ram(combined: xpc_bool_get_value(combined), limit: limit)
+        } else {
+            guard let bytes = xpc_dictionary_get_uuid(object, "token") else { return nil }
+            let token = NSUUID(uuidBytes: bytes) as UUID
+            self = operation == .cpu ? .cpu(token: token, limit: limit) : .disk(token: token, limit: limit)
+        }
+    }
+}
+
+package enum Reply: Codable {
+    case pong, invalidRequest, untrusted, warmingUp, permissionDenied, scanFailed
+    case ram([ProcessUsage]), cpu([ProcessUsage]), disk([DiskUsage])
+
+    private static let capacity = 4096
+
+    package func send(to peer: xpc_connection_t, for request: xpc_object_t) {
+        guard let reply = xpc_dictionary_create_reply(request) else { return }
+        if let data = try? JSONEncoder().encode(self), data.count <= Self.capacity {
+            data.withUnsafeBytes { xpc_dictionary_set_data(reply, "v1", $0.baseAddress, $0.count) }
+        }
+        xpc_connection_send_message(peer, reply)
+    }
+
+    package static func decode(_ reply: xpc_object_t) -> Reply? {
+        var size = 0
+        guard xpc_get_type(reply) == XPC_TYPE_DICTIONARY, xpc_dictionary_get_count(reply) == 1,
+              let bytes = xpc_dictionary_get_data(reply, "v1", &size), size <= capacity else { return nil }
+        return try? JSONDecoder().decode(Reply.self, from: Data(bytes: bytes, count: size))
+    }
+}

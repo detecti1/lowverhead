@@ -1,0 +1,74 @@
+import XCTest
+import XPC
+@testable import Collector
+@testable import CollectorClient
+import CollectorProtocol
+@testable import LowverheadCollector
+
+final class TransportTests: XCTestCase {
+    func testStrictRequestFields() {
+        let token = UUID()
+        guard case .cpu(token, 15)? = Request(Request.cpu(token: token, limit: 15).message),
+              case .disk(token, 1)? = Request(Request.disk(token: token, limit: 1).message),
+              case .ram(true, 3)? = Request(Request.ram(combined: true, limit: 3).message) else {
+            return XCTFail("Valid request rejected")
+        }
+        XCTAssertNil(Request(Request.cpu(token: token, limit: 16).message))
+        XCTAssertNil(Request(Request.disk(token: token, limit: 0).message))
+        let badRAM = Request.ram(combined: false, limit: 1).message
+        xpc_dictionary_set_string(badRAM, "combined", "true")
+        XCTAssertNil(Request(badRAM))
+        let badPing = Request.ping.message
+        xpc_dictionary_set_string(badPing, "path", "/")
+        XCTAssertNil(Request(badPing))
+        XCTAssertThrowsError(try CollectorClient(serviceHash: "invalid").ping()) {
+            XCTAssertEqual($0 as? CollectorClientError, .untrusted)
+        }
+    }
+
+    func testIncompleteScanNeverEstablishesBaseline() {
+        let token = UUID()
+        var time = 0.0
+        let rankings = Rankings(source: SnapshotSource {
+            ProcessSnapshot(samples: [:], denied: time == 0 ? 1 : 0, exited: 0, failed: time == 1 ? 1 : 0)
+        }, now: { time })
+        guard case .permissionDenied = rankings.handle(.cpu(token: token, limit: 1)) else { return XCTFail() }
+        time = 1
+        guard case .scanFailed = rankings.handle(.ram(combined: true, limit: 1)) else { return XCTFail() }
+        time = 2
+        guard case .warmingUp = rankings.handle(.cpu(token: token, limit: 1)) else { return XCTFail() }
+        time = 3
+        guard case .cpu(let rows) = rankings.handle(.cpu(token: token, limit: 1)) else { return XCTFail() }
+        XCTAssertTrue(rows.isEmpty)
+    }
+
+    func testIndependentBaselinesShareScansAndExpire() {
+        let token = UUID()
+        var time = 0.0, scans = 0
+        let rankings = Rankings(source: SnapshotSource {
+            scans += 1
+            let usage = ProcessSample(responsiblePID: 1, start: 1, timestamp: UInt64(scans * 10),
+                                      cpuTicks: UInt64(scans * 5), footprint: 32,
+                                      bytesRead: 0, bytesWritten: UInt64(scans))
+            return ProcessSnapshot(samples: [1: usage], denied: 0, exited: 0, failed: 0)
+        }, now: { time })
+        let cpu = Request.cpu(token: token, limit: 1)
+        let disk = Request.disk(token: token, limit: 1)
+        guard case .pong = rankings.handle(.ping) else { return XCTFail() }
+        XCTAssertEqual(scans, 0)
+        guard case .warmingUp = rankings.handle(cpu), case .warmingUp = rankings.handle(disk),
+              case .ram(let memory) = rankings.handle(.ram(combined: false, limit: 1)) else { return XCTFail() }
+        XCTAssertEqual(memory.first?.usage, 32)
+        XCTAssertEqual(scans, 1)
+        time += 1
+        guard case .cpu(let rows) = rankings.handle(cpu) else { return XCTFail() }
+        XCTAssertEqual(rows.first?.usage, 50)
+        time += 1
+        guard case .disk(let transfers) = rankings.handle(disk),
+              case .warmingUp = rankings.handle(.cpu(token: UUID(), limit: 1)) else { return XCTFail() }
+        XCTAssertEqual(transfers.first?.write, 2)
+        XCTAssertEqual(scans, 3)
+        time += 181
+        guard case .warmingUp = rankings.handle(disk) else { return XCTFail() }
+    }
+}
