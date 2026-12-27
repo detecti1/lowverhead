@@ -311,6 +311,7 @@ internal class Preview: PreviewWrapper {
     }
     
     private func renderProcesses(_ list: [TopProcess]) {
+        self.processes?.showRankingStatus(.RAM)
         guard (self.window?.isVisible ?? false) || !self.initializedProcesses, let view = self.processes else { return }
         
         let total = Double(ProcessInfo.processInfo.physicalMemory)

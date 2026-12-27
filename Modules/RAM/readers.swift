@@ -111,6 +111,7 @@ internal class UsageReader: Reader<RAM_Usage> {
     }
 }
 
+#if STATS_UPSTREAM
 public class ProcessReader: Reader<[TopProcess]> {
     private let title: String = "RAM"
     
@@ -210,7 +211,12 @@ public class ProcessReader: Reader<[TopProcess]> {
         }
         return Int(responsiblePid)
     }
-    
+}
+#else
+public class ProcessReader: TopProcessReader {}
+#endif
+
+extension ProcessReader {
     static public func parseProcess(_ raw: String) -> TopProcess {
         var str = raw.trimmingCharacters(in: .whitespaces)
         let pidString = str.find(pattern: "^\\d+")
