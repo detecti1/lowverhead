@@ -118,6 +118,13 @@ class Samples(unittest.TestCase):
         self.assertEqual(result.stdout, "")
         self.assertNotRegex(result.stderr, r"/|private|Traceback|values match")
 
+    def test_short_window_with_all_steps(self):
+        rows, summary = fixture()
+        # Only the second application's first read was late. Its idle counters still agree.
+        rows[1]["elapsed"] += 0.25
+        summary["results"]["Lowverhead"]["seconds"] = 179.75
+        self.reject(rows, summary)
+
     def test_interrupted_window(self):
         self.reject(*fixture(150))
         self.reject(*fixture(181))
@@ -209,7 +216,7 @@ class Samples(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "replaced"):
             run.validate_apps(peers, peers, config, files)
 
-    def test_counter_failure(self):
+    def test_counter_window_and_failure(self):
         binary = self.folder / "counters"
         subprocess.run(["xcrun", "clang", "-Wall", "-Werror", run.HERE / "counters.c", "-o", binary], check=True)
         missing = 2147483647
@@ -218,9 +225,12 @@ class Samples(unittest.TestCase):
         # An inaccessible optional peer contributes no row, even at zero load.
         with subprocess.Popen(["sleep", "5"]) as peer:
             try:
-                run.sample(binary, self.folder / "samples.csv", 0, [os.getpid(), peer.pid, missing])
+                run.sample(binary, self.folder / "samples.csv", 1, [os.getpid(), peer.pid, missing])
                 rows = run.read_samples(self.folder / "samples.csv")
-                self.assertEqual([r["pid"] for r in rows], [os.getpid(), peer.pid])
+                series = run.paired_samples(rows, [os.getpid(), peer.pid])
+                self.assertEqual(len(rows), 4)
+                for app in series.values():
+                    self.assertGreaterEqual(app[1]["elapsed"] - app[0]["elapsed"], 1)
             finally:
                 peer.terminate()
 

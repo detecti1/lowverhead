@@ -15,10 +15,10 @@ int main(int argc, char **argv) {
     int steps = atoi(argv[1]);
     uint64_t start = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
     puts("step,pid,elapsed,birth,cpu_s,children_s,irq,idle,child_irq,child_idle,rss,footprint,instructions,cycles,nJ");
+    uint64_t target = start;
     for (int i = 0; i <= steps; i++) {
-        uint64_t target = start + (uint64_t)i * 1000000000;
         uint64_t now = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
-        if (target > now) usleep((useconds_t)((target - now) / 1000));
+        if (target > now) usleep((useconds_t)((target - now + 999) / 1000));
         for (int j = 2; j < argc; j++) {
             int pid = atoi(argv[j]);
             struct rusage_info_v6 r = {0};
@@ -34,6 +34,9 @@ int main(int argc, char **argv) {
                 r.ri_pkg_idle_wkups, r.ri_child_interrupt_wkups, r.ri_child_pkg_idle_wkups,
                 r.ri_resident_size, r.ri_phys_footprint, r.ri_instructions, r.ri_cycles, r.ri_energy_nj);
         }
+        // Anchor the schedule after every peer has its first reading.
+        if (i == 0) target = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
+        target += 1000000000;
         fflush(stdout);
     }
 }

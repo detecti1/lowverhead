@@ -37,6 +37,8 @@ def export(folder, stream):
         if steps < 180 or steps % 30 or series[0]["birth"] != processes[name]["birth"]:
             raise ValueError(f"Incomplete window or changed process for {name}")
         totals = report(series, steps)
+        if totals["seconds"] < 180:
+            raise ValueError(f"Window shorter than 180 seconds for {name}")
         if totals != summary["results"][name]:
             raise ValueError(f"Mismatched report for {name}")
         segment_cpu = []
