@@ -90,6 +90,7 @@ public class Sensors: Module {
         self.setReaders([self.sensorsReader])
     }
     
+    #if STATS_UPSTREAM
     public override func willTerminate() {
         guard SMCHelper.shared.isActive(), let reader = self.sensorsReader else { return }
         
@@ -101,7 +102,8 @@ public class Sensors: Module {
             }
         }
     }
-    
+    #endif
+
     private func usageCallback(_ raw: Sensors_List?) {
         guard let value = raw, self.enabled else { return }
         

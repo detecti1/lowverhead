@@ -15,7 +15,6 @@ import Kit
 internal class Popup: PopupWrapper {
     private var list: [String: NSView] = [:]
     private var chartHistory: [String: LineChartData] = [:]
-    private var fanViews: [String: FanView] = [:]
     
     private var unknownSensorsState: Bool { Store.shared.bool(key: "Sensors_unknown", defaultValue: false) }
     private var fanValueState: FanValue = .percentage
@@ -24,11 +23,6 @@ internal class Popup: PopupWrapper {
     private let settingsView: NSStackView = NSStackView()
     private var settingsLoaded: Bool = false
     private let sensorsCache = PopupCache<[Sensor_p]>()
-    
-    private var fanControlState: Bool {
-        get { Store.shared.bool(key: "Sensors_fanControl", defaultValue: true) }
-        set { Store.shared.set(key: "Sensors_fanControl", value: newValue) }
-    }
     
     public init() {
         super.init(ModuleType.sensors, frame: NSRect( x: 0, y: 0, width: Constants.Popup.width, height: 0))
@@ -57,23 +51,7 @@ internal class Popup: PopupWrapper {
                 selected: self.fanValueState.rawValue
             ))
         ]))
-        #if arch(arm64)
-        NotificationCenter.default.addObserver(self, selector: #selector(self.checkFanModesAndResetFtst), name: .checkFanModes, object: nil)
-        #endif
     }
-    
-    deinit {
-        NotificationCenter.default.removeObserver(self)
-    }
-    
-    #if arch(arm64)
-    @objc private func checkFanModesAndResetFtst() {
-        let fanViews = Array(self.fanViews.values)
-        guard !fanViews.isEmpty else { return }
-        guard fanViews.allSatisfy({ $0.fan.mode.isAutomatic }) else { return }
-        SMCHelper.shared.resetFanControl()
-    }
-    #endif
     
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
@@ -84,7 +62,6 @@ internal class Popup: PopupWrapper {
     }
     
     public override func unloadContent() {
-        self.fanViews.values.forEach { $0.unloadContent() }
         self.list.removeAll()
     }
     
@@ -97,15 +74,6 @@ internal class Popup: PopupWrapper {
             self.chartHistory = self.chartHistory.filter { keys.contains($0.key) }
             if self.settingsLoaded { self.loadSettings() }
         }
-        let keys = Set(fans.filter({ !$0.isComputed }).map { $0.key })
-        self.fanViews = self.fanViews.filter { keys.contains($0.key) }
-        fans.compactMap { $0 as? Fan }.filter { !$0.isComputed }.forEach { fan in
-            if let view = self.fanViews[fan.key] {
-                if !reload { view.fan = fan }
-            } else {
-                self.fanViews[fan.key] = FanView(fan, width: Constants.Popup.width) {}
-            }
-        }
         guard self.contentLoaded else { return }
         self.list.removeAll()
         var sensors = values
@@ -116,12 +84,7 @@ internal class Popup: PopupWrapper {
         self.subviews.forEach({ $0.removeFromSuperview() })
         
         if !fans.isEmpty {
-            let separator = SeparatorView(
-                label: localizedString("Fans"),
-                button: PopupButton(toolTip: localizedString("Control"), state: self.fanControlState) { [weak self] in
-                    self?.toggleFanControl()
-                }
-            )
+            let separator = SeparatorView(label: localizedString("Fans"))
             separator.widthAnchor.constraint(equalToConstant: Constants.Popup.width).isActive = true
             self.addArrangedSubview(separator)
             
@@ -131,19 +94,9 @@ internal class Popup: PopupWrapper {
             
             fans.forEach { (f: Sensor_p) in
                 if let fan = f as? Fan {
-                    if f.isComputed {
-                        let sensor = FanSpeedView(fan, width: Constants.Popup.width, format: self.fanValueState)
-                        self.list[fan.key] = sensor
-                        container.addArrangedSubview(sensor)
-                    } else {
-                        guard let view = self.fanViews[fan.key] else { return }
-                        view.sizeCallback = { [weak self] in
-                            self?.resizeToFitContent()
-                        }
-                        view.loadContent()
-                        self.list[fan.key] = view
-                        container.addArrangedSubview(view)
-                    }
+                    let sensor = FanSpeedView(fan, width: Constants.Popup.width, format: self.fanValueState)
+                    self.list[fan.key] = sensor
+                    container.addArrangedSubview(sensor)
                 }
             }
             
@@ -209,10 +162,6 @@ internal class Popup: PopupWrapper {
     private func renderSensors(_ values: [Sensor_p]) {
         values.forEach { (s: Sensor_p) in
             switch self.list[s.key] {
-            case let fan as FanView:
-                if let f = s as? Fan {
-                    fan.update(f)
-                }
             case let row as FanSpeedView:
                 if let fan = s as? Fan {
                     row.update(fan, format: self.fanValueState)
@@ -292,10 +241,6 @@ internal class Popup: PopupWrapper {
         self.setup(reload: true)
     }
     
-    @objc private func toggleFanControl() {
-        self.fanControlState = !self.fanControlState
-        NotificationCenter.default.post(name: .toggleFanControl, object: nil, userInfo: ["state": self.fanControlState])
-    }
 }
 
 // MARK: - Sensor view
@@ -535,6 +480,7 @@ private class FanSpeedView: NSStackView {
     }
 }
 
+#if STATS_UPSTREAM
 internal class FanView: NSStackView {
     public var sizeCallback: (() -> Void)
     
@@ -1380,3 +1326,4 @@ private class ModeSwitch: NSStackView {
         self.manualCallback?()
     }
 }
+#endif

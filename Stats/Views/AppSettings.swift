@@ -227,6 +227,7 @@ class ApplicationSettings: NSStackView {
             )
         ]))
         
+        #if STATS_UPSTREAM
         self.fanHelperView = PreferencesSection([
             PreferencesRow(
                 localizedString("Uninstall fan helper"),
@@ -234,7 +235,8 @@ class ApplicationSettings: NSStackView {
             )
         ])
         scrollView.stackView.addArrangedSubview(self.fanHelperView!)
-        
+        #endif
+
         self.addArrangedSubview(scrollView)
         
         let CPUeButton = self.buttonView(#selector(self.toggleCPUeStressTest), text: localizedString("Run"))
@@ -266,8 +268,8 @@ class ApplicationSettings: NSStackView {
         scrollView.stackView.addArrangedSubview(PreferencesSection(title: localizedString("Stress tests"), tests))
         #endif
         
-        NotificationCenter.default.addObserver(self, selector: #selector(self.toggleUninstallHelperButton), name: .fanHelperState, object: nil)
         #if STATS_UPSTREAM
+        NotificationCenter.default.addObserver(self, selector: #selector(self.toggleUninstallHelperButton), name: .fanHelperState, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(self.handleRemoteState), name: .remoteState, object: nil)
         #endif
     }
@@ -277,8 +279,8 @@ class ApplicationSettings: NSStackView {
     }
     
     deinit {
-        NotificationCenter.default.removeObserver(self, name: .fanHelperState, object: nil)
         #if STATS_UPSTREAM
+        NotificationCenter.default.removeObserver(self, name: .fanHelperState, object: nil)
         NotificationCenter.default.removeObserver(self, name: .remoteState, object: nil)
         #endif
     }
@@ -287,10 +289,7 @@ class ApplicationSettings: NSStackView {
         self.startAtLoginBtn?.state = LaunchAtLogin.isEnabled ? .on : .off
         #if STATS_UPSTREAM
         self.remoteControlBtn?.state = SystemStats.shared.control ? .on : .off
-        #endif
         self.fanHelperView?.isHidden = !SMCHelper.shared.isInstalled
-        
-        #if STATS_UPSTREAM
         self.planField?.stringValue = SystemStats.shared.plan?.rawValue.capitalized ?? "Free"
         self.setRemoteSettings(SystemStats.shared.isAuthorized)
         #endif
@@ -503,6 +502,7 @@ class ApplicationSettings: NSStackView {
         }
     }
     
+    #if STATS_UPSTREAM
     @objc private func toggleUninstallHelperButton(_ notification: Notification) {
         guard let state = notification.userInfo?["state"] as? Bool, let v = self.fanHelperView else {
             return
@@ -532,7 +532,8 @@ class ApplicationSettings: NSStackView {
             }
         })
     }
-    
+    #endif
+
     @objc private func toggleCPUeStressTest() {
         if self.CPUeTest.isRunning {
             self.CPUeTest.stop()
