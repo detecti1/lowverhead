@@ -145,8 +145,6 @@
 // Settings
 "Open Activity Monitor" = "Open Activity Monitor";
 "Report a bug" = "Report a bug";
-"Independent fork of Stats by Serhiy Mytrovtsiy" = "Independent fork of Stats by Serhiy Mytrovtsiy";
-"Support Stats by Serhiy Mytrovtsiy" = "Support Stats by Serhiy Mytrovtsiy";
 "Support the application" = "Support the application";
 "Close application" = "Close application";
 "Open application settings" = "Open application settings";
@@ -530,7 +528,6 @@
 "Add new clock" = "Add new clock";
 "Delete selected clock" = "Delete selected clock";
 "Help with datetime format" = "Help with datetime format";
-"Connectivity check" = "Connectivity check";
 "Sync with NTP server" = "Sync with NTP server";
 "Previous month" = "Previous month";
 "Next month" = "Next month";

@@ -145,8 +145,6 @@
 // Settings
 "Open Activity Monitor" = "打开活动监视器";
 "Report a bug" = "报告漏洞";
-"Independent fork of Stats by Serhiy Mytrovtsiy" = "基于 Serhiy Mytrovtsiy 的 Stats 独立维护";
-"Support Stats by Serhiy Mytrovtsiy" = "赞助原作 Stats 的作者 Serhiy Mytrovtsiy";
 "Support the application" = "支持本应用";
 "Close application" = "关闭应用";
 "Open application settings" = "打开应用设置";
@@ -530,7 +528,6 @@
 "Add new clock" = "添加新时钟";
 "Delete selected clock" = "删除选定的时钟";
 "Help with datetime format" = "日期时间格式帮助";
-"Connectivity check" = "连通性检测";
 "Sync with NTP server" = "与 NTP 服务器同步"; // translategemma:4b
 "Previous month" = "上个月"; // gemma4:31b
 "Next month" = "下个月"; // gemma4:31b

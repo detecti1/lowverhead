@@ -9,6 +9,7 @@
 //  Copyright © 2025 Serhiy Mytrovtsiy. All rights reserved.
 //  
 
+#if STATS_UPSTREAM
 import Cocoa
 import Kit
 
@@ -159,3 +160,4 @@ private class SupportView: NSStackView {
         self.window?.close()
     }
 }
+#endif

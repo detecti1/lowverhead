@@ -1,12 +1,12 @@
 """Configure only the disposable source tree created by Fork/build.sh."""
 
 from pathlib import Path
-import json
 import plistlib
-import re
 import shutil
 import subprocess
 import xml.etree.ElementTree as ET
+
+from branding import apply_labels
 
 if Path(".git").exists():
     raise SystemExit("Run Fork/build.sh instead of modifying the checkout")
@@ -60,28 +60,15 @@ resources = Path("Stats/Supporting Files")
 info = resources / "Info.plist"
 metadata = plistlib.loads(info.read_bytes())
 del metadata["SMPrivilegedExecutables"], metadata["TeamId"]
-metadata.update(CFBundleDisplayName="Lowverhead", CFBundleVersion="1")
+metadata.update(CFBundleDisplayName="Lowverhead", CFBundleVersion="1",
+                LowverheadRepositoryURL="https://github.com/detecti1/lowverhead")
 info.write_bytes(plistlib.dumps(metadata))
 
 # Setup and About load this asset by its internal name.
 (resources / "Stats.icon").rename(resources / "Upstream.icon")
 shutil.copytree("Fork/Branding/Lowverhead.icon", resources / "Stats.icon")
 
-# A few locales translate the product name itself. Override only app labels,
-# preserving credits, donation recipients and the original localization keys.
-labels = json.loads(Path("Fork/Branding/Localizable.json").read_text())
-for path in resources.glob("*.lproj/Localizable.strings"):
-    locale = path.parent.stem
-    overrides = labels.get(locale, labels.get(locale.split("-")[0], {}))
-    if not overrides:
-        continue
-    source = path.read_text()
-    for key, value in overrides.items():
-        line = f'"{key}" = {json.dumps(value, ensure_ascii=False)};'
-        source, count = re.subn(rf'^"{re.escape(key)}" = .*$', lambda _: line, source, flags=re.M)
-        if count != 1:
-            raise SystemExit(f"Review {key} in {path}")
-    path.write_text(source)
+apply_labels(resources)
 
 # Ad Hoc builds cannot share the signed WidgetKit app group. Keep the
 # optional defaults nil so module initialization never reads a team ID.

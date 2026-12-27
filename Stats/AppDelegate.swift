@@ -37,7 +37,9 @@ var modules: [Module] = [
 class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     internal var settingsWindow: SettingsWindow?
     internal var setupWindow: SetupWindow?
+    #if STATS_UPSTREAM
     internal var supportWindow: SupportWindow?
+    #endif
     
     internal var menuBarItem: NSStatusItem? = nil
     internal var combinedView: CombinedView = CombinedView()
@@ -163,6 +165,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
         return w
     }
     
+    #if STATS_UPSTREAM
     internal func ensureSupportWindow() -> SupportWindow {
         if let w = self.supportWindow { return w }
         let w = SupportWindow()
@@ -170,6 +173,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
         self.supportWindow = w
         return w
     }
+    #endif
     
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 didReceive response: UNNotificationResponse,

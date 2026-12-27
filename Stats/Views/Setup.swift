@@ -617,36 +617,11 @@ private class SetupView_end: NSStackView {
         let message: NSTextField = TextView(frame: NSRect(x: 0, y: 0, width: container.frame.width, height: 16))
         message.alignment = .center
         message.font = NSFont.systemFont(ofSize: 13, weight: .regular)
-        message.stringValue = localizedString("Support Stats by Serhiy Mytrovtsiy")
-        message.toolTip = localizedString("Support Stats by Serhiy Mytrovtsiy")
+        message.stringValue = localizedString("Independent fork of Stats by Serhiy Mytrovtsiy")
+        message.toolTip = message.stringValue
         message.isSelectable = false
-        
-        let support: NSStackView = NSStackView(frame: NSRect(x: 0, y: 0, width: 160, height: 50))
-        support.edgeInsets = NSEdgeInsets(top: 12, left: 0, bottom: 0, right: 0)
-        support.spacing = 12
-        support.orientation = .horizontal
-        
-        let github = SupportButtonView(name: "GitHub Sponsors", image: "github", action: {
-            NSWorkspace.shared.open(URL(string: "https://github.com/sponsors/exelban")!)
-        })
-        let paypal = SupportButtonView(name: "PayPal", image: "paypal", action: {
-            NSWorkspace.shared.open(URL(string: "https://www.paypal.com/donate?hosted_button_id=3DS5JHDBATMTC")!)
-        })
-        let koFi = SupportButtonView(name: "Ko-fi", image: "ko-fi", action: {
-            NSWorkspace.shared.open(URL(string: "https://ko-fi.com/exelban")!)
-        })
-        let patreon = SupportButtonView(name: "Patreon", image: "patreon", action: {
-            NSWorkspace.shared.open(URL(string: "https://patreon.com/exelban")!)
-        })
-        
-        support.addArrangedSubview(github)
-        support.addArrangedSubview(paypal)
-        support.addArrangedSubview(koFi)
-        support.addArrangedSubview(patreon)
-        
         content.addArrangedSubview(message)
-        content.addArrangedSubview(support)
-        
+
         container.addRow(with: [title])
         container.addRow(with: [content])
         
@@ -660,6 +635,7 @@ private class SetupView_end: NSStackView {
     }
 }
 
+#if STATS_UPSTREAM
 internal class SupportButtonView: NSButton {
     internal var callback: (() -> Void) = {}
     
@@ -712,3 +688,4 @@ internal class SupportButtonView: NSButton {
         self.callback()
     }
 }
+#endif
