@@ -10,6 +10,7 @@
 		10BEADE00000000000000016 /* CollectorClient in Frameworks */ = {isa = PBXBuildFile; productRef = 10BEADE00000000000000015 /* CollectorClient */; };
 		10BEEFF00000000000000010 /* MenubarStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEEFF00000000000000020 /* MenubarStyle.swift */; };
 		10BEEFF00000000000000011 /* Bars.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEEFF00000000000000021 /* Bars.swift */; };
+		10BEEFF00000000000000012 /* MemoryPie.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEEFF00000000000000022 /* MemoryPie.swift */; };
 		10BEADE0000000000000000C /* EnergyModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEADE00000000000000002 /* EnergyModel.swift */; };
 		10BEADE0000000000000000B /* ProcessRankings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEADE00000000000000001 /* ProcessRankings.swift */; };
 		10BEADE0000000000000000A /* CollectorSetup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEADE00000000000000000 /* CollectorSetup.swift */; };
@@ -547,6 +548,7 @@
 /* Begin PBXFileReference section */
 		10BEEFF00000000000000020 /* MenubarStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MenubarStyle.swift; path = Fork/Menubar/MenubarStyle.swift; sourceTree = SOURCE_ROOT; };
 		10BEEFF00000000000000021 /* Bars.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Bars.swift; path = Fork/Menubar/Bars.swift; sourceTree = SOURCE_ROOT; };
+		10BEEFF00000000000000022 /* MemoryPie.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MemoryPie.swift; path = Fork/Menubar/MemoryPie.swift; sourceTree = SOURCE_ROOT; };
 		10BEADE00000000000000002 /* EnergyModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = EnergyModel.swift; path = Fork/Energy/EnergyModel.swift; sourceTree = SOURCE_ROOT; };
 		10BEADE00000000000000001 /* ProcessRankings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProcessRankings.swift; path = Fork/Integration/ProcessRankings.swift; sourceTree = SOURCE_ROOT; };
 		10BEADE00000000000000000 /* CollectorSetup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CollectorSetup.swift; path = Fork/Integration/CollectorSetup.swift; sourceTree = SOURCE_ROOT; };
@@ -971,6 +973,7 @@
 				10BEADE00000000000000001 /* ProcessRankings.swift */,
 				10BEEFF00000000000000020 /* MenubarStyle.swift */,
 				10BEEFF00000000000000021 /* Bars.swift */,
+				10BEEFF00000000000000022 /* MemoryPie.swift */,
 				10BEADE00000000000000002 /* EnergyModel.swift */,
 			);
 			name = Lowverhead;
@@ -2314,6 +2317,7 @@
 			files = (
 				10BEEFF00000000000000010 /* MenubarStyle.swift in Sources */,
 				10BEEFF00000000000000011 /* Bars.swift in Sources */,
+				10BEEFF00000000000000012 /* MemoryPie.swift in Sources */,
 				10BEADE0000000000000000C /* EnergyModel.swift in Sources */,
 				10BEADE0000000000000000B /* ProcessRankings.swift in Sources */,
 				5C8E001029269C7F0027C75A /* protocol.swift in Sources */,

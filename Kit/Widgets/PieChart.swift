@@ -16,7 +16,7 @@ public class PieChart: WidgetWrapper {
     private var labelState: Bool = false
     private var monochromeState: Bool = false
     
-    private var chart: PieChartView = PieChartView(
+    private let chart = MenuPieView(
         frame: NSRect(
             x: Constants.Widget.margin.x,
             y: Constants.Widget.margin.y,
@@ -46,6 +46,9 @@ public class PieChart: WidgetWrapper {
         
         self.canDrawConcurrently = true
         
+        if title == "RAM" {
+            self.chart.styleOption = MenubarStyle(module: title, type: .pieChart)
+        }
         if preview {
             if self.title == "CPU" {
                 self.chart.setSegments([
@@ -115,6 +118,7 @@ public class PieChart: WidgetWrapper {
     
     public override func settings() -> NSView {
         let view = SettingsContainerView()
+        self.chart.styleOption?.addSwitch(to: view) { [weak self] in self?.chart.styleChanged() }
         
         view.addArrangedSubview(PreferencesSection([
             PreferencesRow(localizedString("Label"), component: self.switchView(
