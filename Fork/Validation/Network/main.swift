@@ -4,11 +4,21 @@ import Kit
 @testable import StatsNet
 @testable import StatsClock
 
+// Test failures are CLI errors. A trapping Swift assertion opens Crash Reporter.
+func fail(_ message: String, line: UInt = #line) -> Never {
+    fputs("Network checks failed at line \(line): \(message)\n", stderr)
+    exit(EXIT_FAILURE)
+}
+
+func check(_ condition: Bool, _ message: String = "Unexpected result", line: UInt = #line) {
+    if !condition { fail(message, line: line) }
+}
+
 guard getuid() != 0, Bundle.main.bundleIdentifier?.hasPrefix("local.lowverhead.network.") == true,
       let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"],
       FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?.resolvingSymlinksInPath().path ==
         URL(fileURLWithPath: home + "/Library/Application Support").resolvingSymlinksInPath().path else {
-    fatalError("Expected an isolated test home")
+    fail("Expected an isolated test home")
 }
 
 func waitFor(_ description: String, _ condition: () -> Bool) {
@@ -16,11 +26,11 @@ func waitFor(_ description: String, _ condition: () -> Bool) {
     while !condition() && Date() < deadline {
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
     }
-    precondition(condition(), description)
+    check(condition(), "Timed out waiting for " + description)
 }
 
 let store = Store.shared
-precondition(!ConnectivityReader.enabled && !ClockReader.ntpEnabled)
+check(!ConnectivityReader.enabled && !ClockReader.ntpEnabled)
 store.set(key: "Network_publicIP", value: true)
 store.set(key: "Network_publicIPRefreshInterval", value: "hour")
 store.set(key: "Network_notifications_publicIP_state", value: true)
@@ -28,7 +38,15 @@ store.set(key: "Clock_ntpSync", value: true)
 store.set(key: "Clock_ntpServer", value: "127.0.0.1")
 let parameters = NWParameters.tcp
 parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
-let listener = try NWListener(using: parameters)
+let listener: NWListener
+do {
+    listener = try NWListener(using: parameters)
+} catch {
+    fail("Cannot create the loopback listener: \(error)")
+}
+listener.stateUpdateHandler = { state in
+    if case .failed(let error) = state { fail("Loopback listener failed: \(error)") }
+}
 var receivedHead = false
 var clientClosed = false
 listener.newConnectionHandler = { client in
@@ -44,28 +62,30 @@ listener.newConnectionHandler = { client in
 }
 listener.start(queue: .main)
 waitFor("HTTP listener ready") { (listener.port?.rawValue ?? 0) != 0 }
-let httpHost = "http://127.0.0.1:\(listener.port!.rawValue)"
+guard let port = listener.port else { fail("No loopback port") }
+let httpHost = "http://127.0.0.1:\(port.rawValue)"
 store.set(key: "Network_HTTPHost", value: httpHost)
 store.set(key: "Network_ICMPHost", value: "127.0.0.1")
-precondition(!ConnectivityReader.enabled && !ClockReader.ntpEnabled)
+check(!ConnectivityReader.enabled && !ClockReader.ntpEnabled)
 
 let clock = ClockReader(.clock)
 clock.read()
-precondition(abs(clock.value!.timeIntervalSinceNow) < 1)
+guard let localTime = clock.value else { fail("Missing clock value") }
+check(abs(localTime.timeIntervalSinceNow) < 1)
 ClockReader.ntpEnabled = true
-precondition(!ConnectivityReader.enabled)
+check(!ConnectivityReader.enabled)
 clock.alignOffset = 10
 clock.start()
 ClockReader.ntpEnabled = false
 clock.stop()
-precondition(clock.alignOffset == 0)
+check(clock.alignOffset == 0)
 
 let saved = Network_Usage(total: Bandwidth(upload: 12, download: 34),
                           laddr: Network_addr(v4: "127.0.0.1"), raddr: Network_addr(v4: "192.0.2.1"))
 DB.shared.insert(key: "Network@UsageReader", value: saved)
 let usage = UsageReader(.network)
-precondition(usage.value?.raddr.v4 == nil && usage.usage.raddr.v4 == nil && usage.usage.laddr.v4 == "127.0.0.1")
-precondition(usage.usage.total.download == 34)
+check(usage.value?.raddr.v4 == nil && usage.usage.raddr.v4 == nil && usage.usage.laddr.v4 == "127.0.0.1")
+check(usage.usage.total.download == 34)
 usage.terminate()
 
 DB.shared.insert(key: "Network@ConnectivityReader", value: Network_Connectivity(status: false))
@@ -76,36 +96,36 @@ for mode in ["icmp", "http"] {
     store.set(key: "Network_connectivityMode", value: mode)
     reader.start()
     reader.read()
-    precondition(!reader.active && reader.value == nil && samples.isEmpty)
-    precondition(ConnectivityReader.pendingStatus == localizedString("Disabled"))
+    check(!reader.active && reader.value == nil && samples.isEmpty)
+    check(ConnectivityReader.pendingStatus == localizedString("Disabled"))
 }
 
 ConnectivityReader.enabled = true
-precondition(!ClockReader.ntpEnabled)
+check(!ClockReader.ntpEnabled)
 store.set(key: "Network_HTTPHost", value: "")
 reader.start()
-precondition(!reader.active && ConnectivityReader.pendingStatus == localizedString("Disabled"))
+check(!reader.active && ConnectivityReader.pendingStatus == localizedString("Disabled"))
 store.set(key: "Network_HTTPHost", value: httpHost)
 reader.start()
-precondition(reader.active && ConnectivityReader.pendingStatus == localizedString("Unknown"))
+check(reader.active && ConnectivityReader.pendingStatus == localizedString("Unknown"))
 waitFor("HTTP HEAD on loopback") { receivedHead }
 ConnectivityReader.enabled = false
 reader.stop()
 waitFor("client closed the outstanding request") { clientClosed }
 listener.cancel()
-precondition(samples.isEmpty)
+check(samples.isEmpty)
 store.set(key: "Network_connectivityMode", value: "icmp")
 ConnectivityReader.enabled = true
 reader.start()
 waitFor("ICMP sample") { !samples.isEmpty }
-precondition(samples.first?.status == true, "Expected a real ICMP reply from 127.0.0.1")
+check(samples.first?.status == true, "Expected a real ICMP reply from 127.0.0.1")
 ConnectivityReader.enabled = false
 reader.stop()
 let count = samples.count
 reader.start()
 RunLoop.main.run(until: Date(timeIntervalSinceNow: 1.5))
-precondition(!reader.active && reader.value == nil && samples.count == count)
-precondition(store.string(key: "Network_ICMPHost", defaultValue: "") == "127.0.0.1")
-precondition(store.string(key: "Network_HTTPHost", defaultValue: "") == httpHost)
-precondition(store.string(key: "Clock_ntpServer", defaultValue: "") == "127.0.0.1")
+check(!reader.active && reader.value == nil && samples.count == count)
+check(store.string(key: "Network_ICMPHost", defaultValue: "") == "127.0.0.1")
+check(store.string(key: "Network_HTTPHost", defaultValue: "") == httpHost)
+check(store.string(key: "Clock_ntpServer", defaultValue: "") == "127.0.0.1")
 print("PASS defaults, legacy options, saved state, clock reset, loopback HTTP cancellation, ICMP, stop and restart")
