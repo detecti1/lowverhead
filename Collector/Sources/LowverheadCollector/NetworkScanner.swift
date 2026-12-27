@@ -68,7 +68,11 @@ struct NetworkStatistics {
             counts(source) { sources[source] = $0 }
             removed(source) { sources.removeValue(forKey: source) }
         }) else { throw CollectorError.scanFailed }
-        defer { destroy(manager) }
+        defer {
+            // Destroy cancels subscriptions. Balance the separate Create retain as well.
+            destroy(manager)
+            Unmanaged<AnyObject>.fromOpaque(manager).release()
+        }
         tcp(manager, 0)
         udp(manager, 0)
         query(manager) {
