@@ -238,7 +238,7 @@ public class GPU: Module {
                     case "$usage": replacement = "\(Int(utilization*100))%"
                     case "$render": replacement = "\(Int((selectedGPU.renderUtilization ?? 0)*100))%"
                     case "$tiler": replacement = "\(Int((selectedGPU.tilerUtilization ?? 0)*100))%"
-                    case "$ane": replacement = "\(Int((selectedGPU.aneUtilization ?? 0)*100))%"
+                    case "$ane": replacement = selectedGPU.aneUtilization.map { "\(Int($0*100))%" } ?? "n/a"
                     case "$memory": replacement = Units(bytes: Int64(selectedGPU.memory ?? 0)).getReadableMemory(style: .memory)
                     case "$fps": replacement = "\(Int((selectedGPU.fps ?? 0).rounded()))"
                     default: return

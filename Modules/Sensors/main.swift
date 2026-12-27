@@ -128,8 +128,10 @@ public class Sensors: Module {
                     if value > 999 {
                         unit = ""
                     }
-                    widget.setValue(value)
+                    widget.setValue((active as? Sensor)?.powerUnavailable == true ? nil : value)
                     widget.setSuffix(unit)
+                } else {
+                    widget.setValue(nil)
                 }
             case let widget as StackWidget:
                 var list: [Stack_t] = []

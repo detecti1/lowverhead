@@ -191,22 +191,12 @@ internal class SensorsReader: Reader<Sensors_List> {
             }
         }
         
-        if let (cpu, gpu, ane, ram, pci) = power {
-            if let idx = sensors.firstIndex(where: { $0.key == "CPU Power" }) {
-                sensors[idx].value = cpu
-            }
-            if let idx = sensors.firstIndex(where: { $0.key == "GPU Power" }) {
-                sensors[idx].value = gpu
-            }
-            if let idx = sensors.firstIndex(where: { $0.key == "ANE Power" }) {
-                sensors[idx].value = ane
-            }
-            if let idx = sensors.firstIndex(where: { $0.key == "RAM Power" }) {
-                sensors[idx].value = ram
-            }
-            if let idx = sensors.firstIndex(where: { $0.key == "PCI Power" }) {
-                sensors[idx].value = pci
-            }
+        for i in sensors.indices where sensors[i].isComputed && sensors[i].type == .power {
+            guard var sensor = sensors[i] as? Sensor, sensor.powerUnavailable != nil else { continue }
+            let reading = power[sensor.key]
+            sensor.powerUnavailable = reading == nil
+            if let reading { sensor.value = reading }
+            sensors[i] = sensor
         }
         #endif
         
@@ -524,13 +514,14 @@ extension SensorsReader {
 
 extension SensorsReader {
     private func initIOSensors() -> [Sensor] {
-        guard let (cpu, gpu, ane, ram, pci) = self.powerReader.read() else { return [] }
-        return [
-            Sensor(key: "CPU Power", name: "CPU Power", value: cpu, group: .CPU, type: .power, platforms: Platform.apple, isComputed: true),
-            Sensor(key: "GPU Power", name: "GPU Power", value: gpu, group: .GPU, type: .power, platforms: Platform.apple, isComputed: true),
-            Sensor(key: "ANE Power", name: "ANE Power", value: ane, group: .system, type: .power, platforms: Platform.apple, isComputed: true),
-            Sensor(key: "RAM Power", name: "RAM Power", value: ram, group: .system, type: .power, platforms: Platform.apple, isComputed: true),
-            Sensor(key: "PCI Power", name: "PCI Power", value: pci, group: .system, type: .power, platforms: Platform.apple, isComputed: true)
+        let supported = self.powerReader.prime()
+        let metrics: [(String, SensorGroup)] = [
+            ("CPU Power", .CPU), ("GPU Power", .GPU), ("ANE Power", .system), ("RAM Power", .system)
         ]
+        return metrics.compactMap { key, group in
+            guard supported.contains(key) else { return nil }
+            return Sensor(key: key, name: key, group: group, type: .power, platforms: Platform.apple,
+                          isComputed: true, powerUnavailable: true)
+        }
     }
 }

@@ -130,7 +130,7 @@ public class Sensors_List: Codable, RemoteType, HistoryValues {
     }
     
     public func remote() -> String? {
-        let readings = self.sensors.filter { $0.group != .unknown && $0.value.isFinite }
+        let readings = self.sensors.filter { $0.group != .unknown && $0.value.isFinite && ($0 as? Sensor)?.powerUnavailable != true }
         var string = "\(readings.count)"
         for sensor in readings {
             let key = self.escapeRemoteField(sensor.key)
@@ -198,6 +198,8 @@ public struct Sensor: Sensor_p, Codable {
     public var platforms: [Platform]
     public var isComputed: Bool = false
     public var average: Bool = false
+    // Only interval-based power sensors need a baseline before the first value.
+    var powerUnavailable: Bool? = nil
     
     public var unit: String {
         switch self.type {
@@ -233,6 +235,7 @@ public struct Sensor: Sensor_p, Codable {
     }
     
     public var formattedValue: String {
+        if powerUnavailable == true { return "—" }
         switch self.type {
         case .temperature:
             return temperature(self.value)
@@ -250,6 +253,7 @@ public struct Sensor: Sensor_p, Codable {
         }
     }
     public var formattedPopupValue: String {
+        if powerUnavailable == true { return "—" }
         switch self.type {
         case .temperature:
             return temperature(self.value, fractionDigits: 1)
@@ -267,6 +271,7 @@ public struct Sensor: Sensor_p, Codable {
         }
     }
     public var formattedMiniValue: String {
+        if powerUnavailable == true { return "—" }
         switch self.type {
         case .temperature:
             return temperature(self.value).replacingOccurrences(of: "C", with: "").replacingOccurrences(of: "F", with: "")

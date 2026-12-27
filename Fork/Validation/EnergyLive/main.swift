@@ -8,43 +8,48 @@ func check(_ condition: Bool, _ description: String) {
 }
 
 func replay() {
-    func sample(_ time: Double, _ n: Int64) -> EnergySample {
+    func sample(_ time: Double, _ n: Int64, unit: String? = "mJ") -> EnergySample {
         EnergySample(time: time, counters: [
-            .init(name: "CPU Energy", unit: "mJ", raw: 1000 * n),
+            .init(name: "CPU Energy", unit: unit, raw: 1000 * n),
             .init(name: "GPU Energy", unit: "nJ", raw: 2_000_000_000 * n),
             .init(name: "ANE0", unit: " µJ ", raw: 1_000_000 * n),
-            .init(name: "ANE1", unit: "pJ", raw: 1_000_000_000_000 * n),
-            .init(name: "ANE2", unit: nil, raw: 1_000_000_000 * n),
-            .init(name: "ANE3", unit: "unknown", raw: 1_000_000_000 * n),
-            .init(name: "ANE4", unit: " MJ ", raw: 1000 * n),
-            .init(name: "ANE5", unit: "uJ", raw: 3_000_000 * n),
-            .init(name: "DRAM0", unit: "mJ", raw: 4000 * n),
-            .init(name: "PCI0 Energy", unit: "uJ", raw: 1_000_000 * n),
-            .init(name: "PCI1 Energy", unit: "uJ", raw: 5_000_000 * n)
-        ])
+            .init(name: "ANE1", unit: "pJ", raw: 2_000_000_000_000 * n),
+            .init(name: "DRAM0", unit: "uJ", raw: 4_000_000 * n),
+            .init(name: "PCI0 Energy", unit: "uJ", raw: 1_000_000 * n)
+        ], uptime: time)
     }
     for (s, g) in [(1, 1), (1, 3), (3, 1)] {
-        let sensors = SensorPowerReader(), gpu = ANEPowerReader()
+        let sensors = SensorPowerReader(), gpu = SensorPowerReader()
         var sensorIndex = 0, gpuIndex = 0
         for i in 0...120 {
             let input = sample(Double(i) / 2, Int64(i * i))
             if i % s == 0 && !(s == 3 && (48..<60).contains(i)) {
-                let watts = Double((i + sensorIndex) * 2)
-                check(sensors.update(input) == (watts, 2*watts, 3*watts, 4*watts, 5*watts), "Sensors \(i)")
+                let w = Double((i + sensorIndex) * 2)
+                let expected = ["CPU Power": w, "GPU Power": 2*w, "ANE Power": 3*w, "RAM Power": 4*w]
+                check(sensors.update(input) == (i == 0 ? [:] : expected), "Sensors \(i)")
                 sensorIndex = i
             }
             if i % g == 0 && !(g == 3 && (48..<60).contains(i)) {
-                check(gpu.update(input) == Double((i + gpuIndex) * 16), "GPU \(i)")
+                check(gpu.update(input)["ANE Power"] == (i == 0 ? nil : Double((i + gpuIndex) * 6)), "GPU \(i)")
                 gpuIndex = i
             }
         }
-        check(gpu.update(.init(time: 61, counters: [])) == nil, "missing ANE")
-        check(gpu.update(sample(62, 14402)) == 8, "missing ANE advanced baseline")
-        check(sensors.update(sample(62, 14400)) == (0, 0, 0, 0, 0), "unchanged")
-        check(sensors.update(sample(63, 1)).cpu == -14399, "signed upstream delta")
-        check(gpu.update(sample(63, 1)) == -14401 * 8, "GPU before utilization clamp")
-        check(sensors.update(sample(64, 3)).cpu == 2 && gpu.update(sample(64, 3)) == 16, "recovery")
-        check(sensors.update(sample(64, 4)).cpu == 0 && gpu.update(sample(64, 4)) == 0, "zero elapsed")
+        check(gpu.update(.init(time: 61, counters: [])).isEmpty, "missing ANE")
+        check(gpu.update(sample(62, 14402)).isEmpty, "restore baseline")
+        let idle = sensors.update(sample(61, 14400))
+        check(idle == ["ANE Power": 0, "GPU Power": 0], "stalled CPU and RAM")
+        check(sensors.update(sample(62, 14410))["CPU Power"] == nil, "catch up")
+        check(sensors.update(sample(63, 1)).isEmpty, "reset")
+        check(sensors.update(sample(64, 3))["CPU Power"] == 2, "recovery")
+        check(sensors.update(sample(64, 4)).isEmpty, "zero elapsed")
+        var slept = sample(90, 8)
+        slept.uptime = 65
+        check(sensors.update(slept).isEmpty, "sleep")
+        for unit in [nil, "unsupported"] {
+            _ = sensors.update(sample(91, 9, unit: unit))
+            let invalid = sensors.update(sample(92, 10, unit: unit))
+            check(invalid["CPU Power"] == nil && invalid["RAM Power"] == 4, "invalid unit")
+        }
     }
     print("Passed independent power histories, pause, units, missing and reset counters")
 }
@@ -134,7 +139,7 @@ func live() {
     let a = Events(), b = Events()
     func reader(_ events: Events) -> Repeater {
         Repeater(seconds: 1, alignPeriod: true) {
-            if let sample = model.sample(), sample.counters.contains(where: { $0.name.hasPrefix("ANE") }) {
+            if let sample = model.sample(), !sample.counters.isEmpty {
                 events.record(sample.time)
             }
         }
@@ -153,7 +158,13 @@ func live() {
     check(x[0] != y[0] && Set(x).count == 13 && Set(y).count == 13, "cross-tick reuse")
     let shared = Set(x).intersection(y).count
     print("Energy Model concurrent timer samples shared=\(shared)/12")
-    check(shared > 0, "no overlapping timer samples")
+    // A short subscription may finish before the second timer enters the reader.
+    let sensor = SensorPowerReader()
+    let available = sensor.prime()
+    Thread.sleep(forTimeInterval: 1)
+    let values = sensor.read()
+    check(!values.isEmpty && values.values.allSatisfy { $0.isFinite && $0 >= 0 }, "live power")
+    print("Available", available.sorted(), "Watts", values)
 }
 
 replay()

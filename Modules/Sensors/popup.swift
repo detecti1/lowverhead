@@ -143,7 +143,8 @@ internal class Popup: PopupWrapper {
     internal func usageCallback(_ values: [Sensor_p]) {
         let date = Date()
         DispatchQueue.main.async(execute: {
-            values.filter({ $0 is Sensor }).forEach { (s: Sensor_p) in
+            values.forEach { item in
+                guard let s = item as? Sensor, s.powerUnavailable != true else { return }
                 let sample = DoubleValue(s.localValue/100, at: date)
                 if self.chartHistory[s.key] == nil { self.chartHistory[s.key] = LineChartData(capacity: 120) }
                 self.chartHistory[s.key]?.append(sample)

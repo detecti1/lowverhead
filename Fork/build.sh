@@ -40,6 +40,7 @@ for scale in 1 2; do
 done
 mkdir "$resources/Licenses"
 cp LICENSE "$resources/Licenses/Stats-LICENSE.txt"
+cp Fork/Energy/macmon-LICENSE.txt "$resources/Licenses/"
 cp Kit/lldb/LICENSE.txt "$resources/Licenses/LevelDB-LICENSE.txt"
 cp Kit/lldb/Snappy-LICENSE.txt "$resources/Licenses/"
 

@@ -7,8 +7,6 @@ trap 'rm -rf "$work"' EXIT
 # the original ring algorithm for a point-by-point and timing comparison.
 {
     echo 'import Foundation'
-    echo 'extension Double {'
-    sed -n '/^    func power(_ unit:/,/^}/p' Kit/extensions.swift
     sed -n '/^public struct DoubleValue {/,/^}/p' Kit/types.swift
     sed -n '/^public final class LineChartData {/,/^}/p' Kit/plugins/Charts.swift
     git show 623dbb9e:Kit/plugins/Charts.swift |

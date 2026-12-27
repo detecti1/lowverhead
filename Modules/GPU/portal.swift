@@ -59,9 +59,7 @@ public class Portal: PortalWrapper {
                 if let value = value.utilization {
                     self.usageField?.stringValue = "\(Int(value*100))%"
                 }
-                if let value = value.aneUtilization {
-                    self.aneField?.stringValue = "\(Int(value*100))%"
-                }
+                self.aneField?.stringValue = value.aneUtilization.map { "\(Int($0*100))%" } ?? "n/a"
                 if let value = value.fps {
                     self.fpsField?.stringValue = "\(Int(value.rounded()))"
                 }

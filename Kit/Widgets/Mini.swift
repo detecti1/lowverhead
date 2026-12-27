@@ -18,7 +18,7 @@ public class Mini: WidgetWrapper {
     
     private var colors: [SColor] = SColor.allCases
     
-    private var _value: Double = 0
+    private var _value: Double? = 0
     private var _pressureLevel: RAMPressure = .normal
     private var _colorZones: colorZones = (0.6, 0.8)
     private var _suffix: String = "%"
@@ -92,7 +92,7 @@ public class Mini: WidgetWrapper {
     public override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         
-        var value: Double = 0
+        var value: Double?
         var pressureLevel: RAMPressure = .normal
         var colorZones: colorZones = (0.6, 0.8)
         var label: String = ""
@@ -129,7 +129,7 @@ public class Mini: WidgetWrapper {
         var color: NSColor = .controlAccentColor
         switch self.colorState {
         case .systemAccent: color = .controlAccentColor
-        case .utilization: color = value.usageColor(zones: colorZones, reversed: self.title == "BAT")
+        case .utilization: color = (value ?? 0).usageColor(zones: colorZones, reversed: self.title == "BAT")
         case .pressure: color = pressureLevel.pressureColor()
         case .monochrome: color = (self.isDarkMode ? NSColor.white : NSColor.black)
         default: color = self.colorState.additional as? NSColor ?? .controlAccentColor
@@ -141,13 +141,14 @@ public class Mini: WidgetWrapper {
             NSAttributedString.Key.paragraphStyle: style
         ]
         let rect = CGRect(x: origin.x, y: origin.y, width: self.width - (Constants.Widget.margin.x*2), height: valueSize+1)
-        let str = NSAttributedString.init(string: "\(Int(value.rounded(toPlaces: 2) * 100))\(suffix)", attributes: stringAttributes)
+        let text = value.map { "\(Int($0.rounded(toPlaces: 2) * 100))\(suffix)" } ?? "—"
+        let str = NSAttributedString.init(string: text, attributes: stringAttributes)
         str.draw(with: rect)
         
         self.setWidth(self.width)
     }
     
-    public func setValue(_ newValue: Double) {
+    public func setValue(_ newValue: Double?) {
         let updated = self.queue.sync { () -> Bool in
             guard self._value != newValue else { return false }
             self._value = newValue

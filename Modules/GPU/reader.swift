@@ -217,7 +217,7 @@ internal class InfoReader: Reader<GPUs> {
         let aneUtil = anePower.map { min(1.0, max(0.0, $0 / self.aneMaxPower)) }
         let fpsValue = self.readFrames()
         for i in self.gpus.list.indices where self.gpus.list[i].IOClass.lowercased().contains("agx") {
-            self.gpus.list[i].aneUtilization = aneUtil ?? 0
+            self.gpus.list[i].aneUtilization = aneUtil
             self.gpus.list[i].fps = fpsValue
         }
         #endif
