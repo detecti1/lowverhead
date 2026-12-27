@@ -303,7 +303,7 @@ class ApplicationSettings: NSStackView {
         let statsName: NSTextField = TextView(frame: NSRect(x: 0, y: 0, width: view.frame.width, height: 22))
         statsName.alignment = .center
         statsName.font = NSFont.systemFont(ofSize: 20, weight: .regular)
-        statsName.stringValue = "Stats"
+        statsName.stringValue = "Lowverhead"
         statsName.isSelectable = true
         
         let versionNumber = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as! String
@@ -316,6 +316,13 @@ class ApplicationSettings: NSStackView {
         statsVersion.isSelectable = true
         statsVersion.toolTip = "\(localizedString("Build number")) \(buildNumber)"
         
+        let credit = NSButton(title: localizedString("Independent fork of Stats by Serhiy Mytrovtsiy"),
+                              target: self, action: #selector(self.openUpstream))
+        credit.isBordered = false
+        credit.font = .systemFont(ofSize: 12)
+        credit.contentTintColor = .linkColor
+        credit.toolTip = "https://github.com/exelban/stats"
+
         let updateButton: NSButton = NSButton()
         updateButton.title = localizedString("Check for update")
         updateButton.bezelStyle = .rounded
@@ -326,11 +333,13 @@ class ApplicationSettings: NSStackView {
         container.addRow(with: [iconView])
         container.addRow(with: [statsName])
         container.addRow(with: [statsVersion])
+        container.addRow(with: [credit])
         container.addRow(with: [updateButton])
         
         container.row(at: 1).height = 22
         container.row(at: 2).height = 20
-        container.row(at: 3).height = 30
+        container.row(at: 3).height = 18
+        container.row(at: 4).height = 30
         
         view.addArrangedSubview(container)
         
@@ -339,6 +348,10 @@ class ApplicationSettings: NSStackView {
     
     // MARK: - actions
     
+    @objc private func openUpstream() {
+        if let url = URL(string: "https://github.com/exelban/stats") { NSWorkspace.shared.open(url) }
+    }
+
     @objc private func updateAction() {
         guard let repository = Lowverhead.repository else { return }
         NSWorkspace.shared.open(repository.appendingPathComponent("releases"))
@@ -433,7 +446,7 @@ class ApplicationSettings: NSStackView {
     
     @objc private func exportSettings() {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "Stats.plist"
+        panel.nameFieldStringValue = "Lowverhead.plist"
         panel.showsTagField = false
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.modalPanelWindow)))
         panel.begin { (result) in

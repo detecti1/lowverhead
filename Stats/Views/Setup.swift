@@ -36,7 +36,7 @@ internal class SetupWindow: NSWindow, NSWindowDelegate {
         self.titlebarAppearsTransparent = true
         self.isReleasedWhenClosed = false
         self.delegate = self
-        self.title = localizedString("Stats Setup")
+        self.title = Lowverhead.appLabel("Stats Setup")
         
         self.positionCenter()
         self.setIsVisible(false)
@@ -192,8 +192,8 @@ private class SetupView_welcome: NSStackView {
         let title: NSTextField = TextView()
         title.alignment = .center
         title.font = NSFont.systemFont(ofSize: 20, weight: .semibold)
-        title.stringValue = localizedString("Welcome to Stats")
-        title.toolTip = localizedString("Welcome to Stats")
+        title.stringValue = Lowverhead.appLabel("Welcome to Stats")
+        title.toolTip = Lowverhead.appLabel("Welcome to Stats")
         title.isSelectable = false
         
         let icon: NSImageView = NSImageView(image: NSImage(named: NSImage.Name("Stats"))!)
@@ -202,8 +202,8 @@ private class SetupView_welcome: NSStackView {
         let message: NSTextField = TextView()
         message.alignment = .center
         message.font = NSFont.systemFont(ofSize: 12, weight: .regular)
-        message.stringValue = localizedString("welcome_message")
-        message.toolTip = localizedString("welcome_message")
+        message.stringValue = Lowverhead.appLabel("welcome_message")
+        message.toolTip = Lowverhead.appLabel("welcome_message")
         message.isSelectable = false
         
         container.addRow(with: [title])
@@ -617,8 +617,8 @@ private class SetupView_end: NSStackView {
         let message: NSTextField = TextView(frame: NSRect(x: 0, y: 0, width: container.frame.width, height: 16))
         message.alignment = .center
         message.font = NSFont.systemFont(ofSize: 13, weight: .regular)
-        message.stringValue = localizedString("finish_setup_message")
-        message.toolTip = localizedString("finish_setup_message")
+        message.stringValue = localizedString("Support Stats by Serhiy Mytrovtsiy")
+        message.toolTip = localizedString("Support Stats by Serhiy Mytrovtsiy")
         message.isSelectable = false
         
         let support: NSStackView = NSStackView(frame: NSRect(x: 0, y: 0, width: 160, height: 50))

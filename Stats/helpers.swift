@@ -85,7 +85,7 @@ extension AppDelegate {
             
             if isNewestVersion(currentVersion: prevVersion, latestVersion: currentVersion) {
                 let title: String = localizedString("Successfully updated")
-                let subtitle: String = localizedString("Stats was updated to v", currentVersion)
+                let subtitle = localizedString("Stats was updated to v", currentVersion).replacingOccurrences(of: "Stats", with: "Lowverhead")
                 
                 let id = showNotification(title: title, subtitle: subtitle, delegate: self)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 10) {

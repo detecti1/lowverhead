@@ -145,6 +145,8 @@
 // Settings
 "Open Activity Monitor" = "打開活動監視器";
 "Report a bug" = "回報錯誤";
+"Independent fork of Stats by Serhiy Mytrovtsiy" = "基於 Serhiy Mytrovtsiy 的 Stats 獨立維護";
+"Support Stats by Serhiy Mytrovtsiy" = "贊助原作 Stats 的作者 Serhiy Mytrovtsiy";
 "Support the application" = "贊助此應用程式";
 "Close application" = "關閉應用程式";
 "Open application settings" = "打開應用程式設定";
