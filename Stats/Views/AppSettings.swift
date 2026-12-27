@@ -180,6 +180,7 @@ class ApplicationSettings: NSStackView {
         scrollView.stackView.addArrangedSubview(self.combinedModulesView!)
         self.updateCombinedModulesSettings()
         
+        #if STATS_UPSTREAM
         self.remoteControlBtn = self.switchView(
             action: #selector(self.toggleRemoteControlState),
             state: SystemStats.shared.control
@@ -209,6 +210,7 @@ class ApplicationSettings: NSStackView {
         for row in 1...8 {
             self.remoteView?.setRowVisibility(row, newState: false)
         }
+        #endif
         
         scrollView.stackView.addArrangedSubview(PreferencesSection(title: localizedString("Settings"), [
             PreferencesRow(
@@ -265,7 +267,9 @@ class ApplicationSettings: NSStackView {
         #endif
         
         NotificationCenter.default.addObserver(self, selector: #selector(self.toggleUninstallHelperButton), name: .fanHelperState, object: nil)
+        #if STATS_UPSTREAM
         NotificationCenter.default.addObserver(self, selector: #selector(self.handleRemoteState), name: .remoteState, object: nil)
+        #endif
     }
     
     required init?(coder: NSCoder) {
@@ -274,16 +278,22 @@ class ApplicationSettings: NSStackView {
     
     deinit {
         NotificationCenter.default.removeObserver(self, name: .fanHelperState, object: nil)
+        #if STATS_UPSTREAM
         NotificationCenter.default.removeObserver(self, name: .remoteState, object: nil)
+        #endif
     }
     
     internal func viewWillAppear() {
         self.startAtLoginBtn?.state = LaunchAtLogin.isEnabled ? .on : .off
+        #if STATS_UPSTREAM
         self.remoteControlBtn?.state = SystemStats.shared.control ? .on : .off
+        #endif
         self.fanHelperView?.isHidden = !SMCHelper.shared.isInstalled
         
+        #if STATS_UPSTREAM
         self.planField?.stringValue = SystemStats.shared.plan?.rawValue.capitalized ?? "Free"
         self.setRemoteSettings(SystemStats.shared.isAuthorized)
+        #endif
         
         var idx = self.updateSelector?.indexOfSelectedItem ?? 0
         if let items = self.updateSelector?.menu?.items {
@@ -565,6 +575,7 @@ class ApplicationSettings: NSStackView {
         }
     }
     
+    #if STATS_UPSTREAM
     @objc private func toggleRemoteMonitoringState(_ sender: NSButton) {
         SystemStats.shared.monitoring = sender.state == NSControl.StateValue.on
         self.remoteView?.setRowVisibility("monitoring_modules", newState: SystemStats.shared.monitoring)
@@ -653,6 +664,7 @@ class ApplicationSettings: NSStackView {
             self.remoteView?.setRowVisibility("monitoring_modules", newState: auth && SystemStats.shared.monitoring)
         }
     }
+    #endif
     
     @objc private func toggleSystemWidgetsUpdatesState(_ sender: NSButton) {
         self.systemWidgetsUpdatesState = sender.state == NSControl.StateValue.on

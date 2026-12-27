@@ -20,7 +20,6 @@ import Sensors
 import GPU
 import Bluetooth
 import Clock
-import Remote
 
 let updater = Updater(github: "exelban/stats", url: "https://api.mac-stats.com/release/latest")
 var modules: [Module] = [
@@ -32,8 +31,7 @@ var modules: [Module] = [
     Network(),
     Battery(),
     Bluetooth(),
-    Clock(),
-    Remote()
+    Clock()
 ]
 
 @main
@@ -88,8 +86,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
         
         NotificationCenter.default.addObserver(self, selector: #selector(self.listenForAppPause), name: .pause, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(self.handleToggleSettings), name: .toggleSettings, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(self.handleRemoteAuthenticated), name: .remoteAuthenticated, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(self.handleRemoteUpdate), name: .remoteUpdate, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(self.handlePopupVisibility), name: .popupVisibilityChanged, object: nil)
         
         info("Stats started in \((startingPoint.timeIntervalSinceNow * -1).rounded(toPlaces: 4)) seconds")
@@ -100,7 +96,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
         self.popupHotKeys = nil
         modules.forEach{ $0.terminate() }
         DB.shared.flush()
-        SystemStats.shared.terminate()
     }
     
     func applicationDidUpdate(_ notification: Notification) {
@@ -141,18 +136,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
     @objc private func handleToggleSettings(_ notification: Notification) {
         let module = notification.userInfo?["module"] as? String
         self.ensureSettingsWindow().open(module: module)
-    }
-    
-    @objc private func handleRemoteAuthenticated() {
-        DispatchQueue.main.async {
-            self.checkIfShouldShowSupportWindow()
-        }
-    }
-    
-    @objc private func handleRemoteUpdate() {
-        DispatchQueue.main.async {
-            self.checkForNewVersion(silent: true)
-        }
     }
     
     @objc private func handlePopupVisibility(_ notification: Notification) {

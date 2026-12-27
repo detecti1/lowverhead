@@ -29,6 +29,8 @@ public enum AccountPlan: String, Codable {
 
 public class SystemStats {
     public static let shared = SystemStats()
+    // Lowverhead must remain local even with saved upstream credentials.
+    fileprivate static let enabled = false
     static public var host = URL(string: "https://api.system-stats.com")!
     static public var authHost = URL(string: "https://oauth.system-stats.com")!
     static public var brokerHost = URL(string: "wss://broker.system-stats.com:8084/mqtt")!
@@ -142,6 +144,10 @@ public class SystemStats {
     
     public init() {
         self.log = NextLog.shared.copy(category: "Remote")
+        guard Self.enabled else {
+            self.id = UUID()
+            return
+        }
         
         let id: UUID
         if Store.shared.exist(key: "remote_id"),
@@ -187,6 +193,7 @@ public class SystemStats {
     }
     
     public func login() {
+        guard Self.enabled else { return }
         self.auth.login { url in
             guard let url else {
                 error("Empty url when try to login", log: self.log)
@@ -268,6 +275,7 @@ public class SystemStats {
     }
     
     public func start() {
+        guard Self.enabled else { return }
         if self.remoteEnabled {
             self.mqtt.connect()
         } else {
@@ -367,6 +375,7 @@ public class SystemStats {
     }
     
     private func registerDevice(omitCooldown: Bool = false, sensorNames: [String: String]? = nil) {
+        guard Self.enabled else { return }
         guard self.remoteEnabled else {
             self.finishSensorRegistration(sensorNames, response: nil, generation: self.auth.generation)
             return
@@ -495,6 +504,7 @@ public class SystemStats {
     }
     
     private func command(cmd: String, payload: Data?) {
+        guard Self.enabled else { return }
         if cmd == "update" {
             guard self.update else { return }
             debug("received update command", log: self.log)
@@ -1181,7 +1191,7 @@ class MQTTManager: NSObject {
     private var reconnectAttempts = 0
     private var maxReconnectDelay: TimeInterval = 60.0
     private var pingTimer: DispatchSourceTimer?
-    private var reachability: Reachability = Reachability(start: true)
+    private var reachability: Reachability = Reachability(start: SystemStats.enabled)
     private let log: NextLog
     private var packetIdentifier: UInt16 = 1
     
@@ -1203,6 +1213,7 @@ class MQTTManager: NSObject {
         
         super.init()
         
+        guard SystemStats.enabled else { return }
         self.stateQueue.setSpecific(key: MQTTManager.stateQueueKey, value: ())
         
         let delegateQueue = OperationQueue()

@@ -624,9 +624,6 @@ private class SetupView_end: NSStackView {
         support.spacing = 12
         support.orientation = .horizontal
         
-        let systemStats = SupportButtonView(name: "System Stats", image: "Stats", action: {
-            NSWorkspace.shared.open(URL(string: "https://www.system-stats.com")!)
-        })
         let github = SupportButtonView(name: "GitHub Sponsors", image: "github", action: {
             NSWorkspace.shared.open(URL(string: "https://github.com/sponsors/exelban")!)
         })
@@ -640,7 +637,6 @@ private class SetupView_end: NSStackView {
             NSWorkspace.shared.open(URL(string: "https://patreon.com/exelban")!)
         })
         
-        support.addArrangedSubview(systemStats)
         support.addArrangedSubview(github)
         support.addArrangedSubview(paypal)
         support.addArrangedSubview(koFi)

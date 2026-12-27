@@ -60,15 +60,7 @@ internal class SensorsReader: Reader<Sensors_List> {
     }
     
     private func updateSensorList(_ transform: ([Sensor_p]) -> [Sensor_p]) {
-        self.list.update { current in
-            let sensors = transform(current)
-            var names: [String: String] = [:]
-            for sensor in sensors where sensor.group != .unknown && names[sensor.key] == nil {
-                names[sensor.key] = sensor.name
-            }
-            SystemStats.shared.setSensorNames(names)
-            return sensors
-        }
+        self.list.update(transform)
     }
     
     private func sensors() -> [Sensor_p] {
