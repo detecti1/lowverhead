@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		10BEADE00000000000000016 /* CollectorClient in Frameworks */ = {isa = PBXBuildFile; productRef = 10BEADE00000000000000015 /* CollectorClient */; };
+		10BEADE0000000000000000B /* ProcessRankings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEADE00000000000000001 /* ProcessRankings.swift */; };
 		017822E24D054FF685503E7C /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 9A9B25BD24F7DE2B00C3CCE6 /* Localizable.strings */; };
 		4A05F9BD83C04F70BFFF7F37 /* Kit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 369463B2B7EA4AF0A895A9B6 /* Kit.swift */; };
 		5C038CF62D86EE8A00516809 /* SystemStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C038CF52D86EE8700516809 /* SystemStats.swift */; };
@@ -539,6 +541,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		10BEADE00000000000000001 /* ProcessRankings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProcessRankings.swift; path = Fork/Integration/ProcessRankings.swift; sourceTree = SOURCE_ROOT; };
 		0192A7ED2B017E190056F918 /* hi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = hi; path = hi.lproj/Localizable.strings; sourceTree = "<group>"; };
 		13BE56042D0E6963001C58EC /* en-AU */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en-AU"; path = "en-AU.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		2658929724FC0F3B00FB3B6A /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
@@ -862,6 +865,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				10BEADE00000000000000016 /* CollectorClient in Frameworks */,
 				5C4E8BC42B6EF65E00F148B6 /* libleveldb.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -952,6 +956,14 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		10BEADE00000000000000028 /* Lowverhead */ = {
+			isa = PBXGroup;
+			children = (
+				10BEADE00000000000000001 /* ProcessRankings.swift */,
+			);
+			name = Lowverhead;
+			sourceTree = "<group>";
+		};
 		5C22299E29CCB3C400F00E69 /* Clock */ = {
 			isa = PBXGroup;
 			children = (
@@ -1059,6 +1071,7 @@
 		9A1410EC229E721100D29793 = {
 			isa = PBXGroup;
 			children = (
+				10BEADE00000000000000028 /* Lowverhead */,
 				9A1410F7229E721100D29793 /* Stats */,
 				9A343528243E26A0006B19F9 /* LaunchAtLogin */,
 				9ADE6FD9265D032100D2FBA8 /* SMC */,
@@ -1666,6 +1679,7 @@
 			);
 			name = Kit;
 			packageProductDependencies = (
+				10BEADE00000000000000015 /* CollectorClient */,
 			);
 			productName = Kit;
 			productReference = 9A2846F72666A9CC00EC1F6D /* Kit.framework */;
@@ -1987,6 +2001,7 @@
 			);
 			mainGroup = 9A1410EC229E721100D29793;
 			packageReferences = (
+				10BEADE00000000000000014 /* XCLocalSwiftPackageReference "Collector" */,
 			);
 			productRefGroup = 9A1410F6229E721100D29793 /* Products */;
 			projectDirPath = "";
@@ -2284,6 +2299,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				10BEADE0000000000000000B /* ProcessRankings.swift in Sources */,
 				5C8E001029269C7F0027C75A /* protocol.swift in Sources */,
 				5C621D822B4770D6004ED7AF /* process.swift in Sources */,
 				9AD7F866266F759200E5F863 /* smc.swift in Sources */,
@@ -2655,6 +2671,21 @@
 			sourceTree = "<group>";
 		};
 /* End PBXVariantGroup section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		10BEADE00000000000000014 /* XCLocalSwiftPackageReference "Collector" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Collector;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		10BEADE00000000000000015 /* CollectorClient */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 10BEADE00000000000000014 /* XCLocalSwiftPackageReference "Collector" */;
+			productName = CollectorClient;
+		};
+/* End XCSwiftPackageProductDependency section */
 
 /* Begin XCBuildConfiguration section */
 		5C2229A629CCB3C400F00E69 /* Debug */ = {

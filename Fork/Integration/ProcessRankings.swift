@@ -1,0 +1,181 @@
+import Cocoa
+@_implementationOnly import CollectorClient
+
+public enum RankingService {
+    private static let client = CollectorClient(
+        serviceHash: Bundle.main.object(forInfoDictionaryKey: "LowverheadCollectorCDHash") as? String ?? ""
+    )
+
+    public static func ping() throws { try client.ping() }
+
+    // The daemon returns only IDs and counters. Resolve display names locally for the visible rows.
+    private static func name(_ pid: Int32) -> String {
+        if pid == 0 { return "kernel_task" }
+        if let name = NSRunningApplication(processIdentifier: pid)?.localizedName { return name }
+        var buffer = [CChar](repeating: 0, count: 256)
+        if proc_name(pid, &buffer, UInt32(buffer.count)) > 0 { return String(cString: buffer) }
+        var mib = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        var info = kinfo_proc()
+        var size = MemoryLayout.size(ofValue: info)
+        if sysctl(&mib, 4, &info, &size, nil, 0) == 0, size > 0 {
+            return withUnsafeBytes(of: &info.kp_proc.p_comm) {
+                String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self)
+            }
+        }
+        return "PID \(pid)"
+    }
+
+    public struct Entry {
+        public let pid: Int
+        public let name: String
+        public let usage: Double
+        public let read, write: Int
+    }
+
+    fileprivate static func sample(_ module: ModuleType, token: UUID, limit: Int, combined: Bool) throws -> [Entry] {
+        if module == .disk {
+            return try client.disk(token: token, limit: limit).map { row in
+                func rate(_ bytes: Int) -> Int {
+                    let value = Double(bytes) / row.elapsedSeconds
+                    return value >= Double(Int.max) ? Int.max : Int(value.rounded())
+                }
+                return Entry(pid: Int(row.pid), name: name(row.pid), usage: 0, read: rate(row.read), write: rate(row.write))
+            }
+        }
+        let rows = try module == .CPU ? client.cpu(token: token, limit: limit) : client.ram(combined: combined, limit: limit)
+        return rows.map {
+            Entry(pid: Int($0.pid), name: name($0.pid),
+                  usage: module == .CPU ? ($0.usage * 10).rounded() / 10 : $0.usage, read: 0, write: 0)
+        }
+    }
+
+    // A signed app can exercise the real transport without starting modules or persisting any process data.
+    public static func verify() throws {
+        try ping()
+        let token = UUID()
+        for module in [ModuleType.CPU, .disk] {
+            do { _ = try sample(module, token: token, limit: 8, combined: false) }
+            catch CollectorClientError.warmingUp { continue }
+            throw CollectorClientError.invalidReply
+        }
+        for combined in [false, true] {
+            let rows = try sample(.RAM, token: token, limit: 8, combined: combined)
+            guard !rows.isEmpty else { throw CollectorClientError.scanFailed }
+            print("RAM combined=\(combined) rows=\(rows.count)")
+        }
+        Thread.sleep(forTimeInterval: 1)
+        for module in [ModuleType.CPU, .disk] {
+            let rows = try sample(module, token: token, limit: 8, combined: false)
+            print("\(module.stringValue) rows=\(rows.count)")
+        }
+    }
+
+    // Both popups and previews render on the main queue.
+    fileprivate static var status: [ModuleType: String] = [:]
+    static func header(_ module: ModuleType) -> String {
+        status[module] ?? localizedString("Process")
+    }
+}
+
+open class NativeProcessReader<Row: Codable>: Reader<[Row]> {
+    private let kind: ModuleType
+    private let convert: (RankingService.Entry) -> Row
+    private let lockState = NSLock()
+    private var token = UUID()
+    private var pending = false
+    internal var fetch = RankingService.sample
+
+    public init(_ module: ModuleType, convert: @escaping (RankingService.Entry) -> Row,
+                callback: @escaping ([Row]?) -> Void) {
+        kind = module
+        self.convert = convert
+        // Never replay cached PIDs from a previous launch.
+        super.init(module, popup: true, preview: true)
+        value = nil
+        callbackHandler = callback
+        setInterval(module == .disk ? 1 : max(1, Store.shared.int(key: "\(module.stringValue)_updateTopInterval", defaultValue: 1)))
+    }
+
+    private func invalidate() {
+        lockState.lock()
+        token = UUID()
+        pending = false
+        lockState.unlock()
+        value = nil
+    }
+
+    public override func pause() {
+        let wasActive = active
+        super.pause()
+        invalidate()
+        if wasActive { callbackHandler([]) }
+    }
+
+    public override func stop() {
+        let wasActive = active
+        super.stop()
+        invalidate()
+        if wasActive { callbackHandler([]) }
+    }
+
+    public override func start() {
+        let wasActive = active
+        super.start()
+        if !wasActive && active { read() }
+    }
+
+    public override func read() { request() }
+
+    private func request(ifCurrent previous: UUID? = nil) {
+        lockState.lock()
+        guard active, !pending, previous == nil || previous == token else { lockState.unlock(); return }
+        let generation = token
+        pending = true
+        lockState.unlock()
+
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            guard let self else { return }
+            let limit = Store.shared.int(key: "\(self.kind.stringValue)_processes", defaultValue: self.kind == .disk ? 5 : 8)
+            let combined = self.kind == .RAM && Store.shared.bool(key: "RAM_combinedProcesses", defaultValue: false)
+            var rows: [Row] = []
+            var state: String?
+            var warmup = false
+            let zh = Bundle.main.preferredLocalizations.first?.hasPrefix("zh") == true
+            do {
+                if limit > 0 {
+                    rows = try self.fetch(self.kind, generation, limit, combined).map(self.convert)
+                }
+                if rows.isEmpty { state = zh ? "暂无数据" : "No data" }
+            } catch CollectorClientError.warmingUp {
+                state = zh ? "采样中…" : "Sampling…"
+                warmup = true
+            } catch CollectorClientError.permissionDenied {
+                state = zh ? "权限不足" : "Access denied"
+            } catch CollectorClientError.scanFailed {
+                state = zh ? "读取失败" : "Read failed"
+            } catch {
+                state = zh ? "服务不可用" : "Unavailable"
+            }
+            DispatchQueue.main.async { [weak self, rows, state, warmup] in
+                guard let self else { return }
+                self.lockState.lock()
+                guard generation == self.token else { self.lockState.unlock(); return }
+                self.pending = false
+                self.lockState.unlock()
+                guard self.active else { return }
+                RankingService.status[self.kind] = state
+                self.value = rows
+                self.callbackHandler(rows)
+                if warmup && (self.interval ?? 1) > 1 {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.request(ifCurrent: generation) }
+                }
+            }
+        }
+    }
+}
+
+open class TopProcessReader: NativeProcessReader<TopProcess> {
+    public init(_ module: ModuleType, callback: @escaping ([TopProcess]?) -> Void = { _ in }) {
+        super.init(module, convert: { TopProcess(pid: $0.pid, name: $0.name, usage: $0.usage) }, callback: callback)
+    }
+}

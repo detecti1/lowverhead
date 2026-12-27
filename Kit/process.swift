@@ -85,6 +85,10 @@ public class ProcessesView: NSStackView {
         return ProcessView(size: size, values: self.values, showPID: self.showPID, showChart: self.showChart, header: header, alternate: detailed && alternate)
     }
     
+    public func showRankingStatus(_ module: ModuleType) {
+        self.header?.setHeading(RankingService.header(module))
+    }
+
     public func setNumberOfProcesses(_ n: Int) {
         let count = max(n, 0)
         while self.list.count > count {
@@ -357,6 +361,12 @@ public class ProcessView: NSStackView {
         self.toolTip = self.detailed ? "\(process.name) (PID: \(process.pid)) • \(values.joined(separator: ", "))" : "pid: \(process.pid)"
     }
     
+    fileprivate func setHeading(_ title: String) {
+        guard self.labelView.stringValue != title else { return }
+        self.labelView.stringValue = title
+        self.labelView.toolTip = title
+    }
+
     fileprivate func clear(_ symbol: String = "") {
         self.labelView.stringValue = symbol
         self.pidView?.stringValue = symbol
