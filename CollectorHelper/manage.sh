@@ -21,17 +21,19 @@ as_user=(sudo -H -u "#$uid" --)
 safe_path() {
     [[ ! -L $1 && $(stat -f %u "$1") == 0 ]] && (( (8#$(stat -f %Lp "$1") & 022) == 0 ))
 }
-for dir in /Library "$tools" "$jobs"; do
+safe_path /Library || exit 1
+for dir in "$tools" "$jobs"; do
+    if [[ $action == install && ! -e $dir && ! -L $dir ]]; then
+        mkdir -m 755 "$dir"
+    fi
     [[ -d $dir ]] && safe_path "$dir" || { echo "Unsafe directory $dir" >&2; exit 1; }
 done
 shlock -p "$$" -f "$lock" || { echo 'Collector installation busy' >&2; exit 1; }
 work=
-changed=false
+phase=idle
 loaded=false
 registered() { launchctl print "$job" >/dev/null 2>&1; }
-unload() {
-    if ! registered; then return 0; fi
-    launchctl bootout "$job" || return 1
+wait_unloaded() {
     for i in {1..50}; do
         if ! registered; then return 0; fi
         sleep 0.1
@@ -39,7 +41,16 @@ unload() {
     return 1
 }
 rollback() {
-    unload || return 1
+    # A pending bootout must finish before we can restore the old registration.
+    if [[ $phase == stopping ]]; then
+        wait_unloaded || return 1
+        launchctl bootstrap system "$plist"
+        return $?
+    fi
+    if registered; then
+        launchctl bootout "$job" || return 1
+        wait_unloaded || return 1
+    fi
     for file in "$binary" "$plist"; do
         if [[ -f $work/${file##*/} ]]; then
             mv -f "$work/${file##*/}" "$file" || return 1
@@ -51,7 +62,7 @@ rollback() {
 }
 cleanup() {
     local result=$?
-    if "$changed" && ! rollback; then
+    if [[ $phase != idle ]] && ! rollback; then
         echo "Could not restore $job. Backups at $work" >&2
         rm -f "$lock"
         exit 1
@@ -105,8 +116,12 @@ PLIST
     chmod 755 "$work/new"
     chmod 644 "$work/new.plist"
 fi
-unload || exit 1
-changed=true
+if "$loaded"; then
+    phase=stopping
+    launchctl bootout "$job" || { phase=idle; exit 1; }
+    wait_unloaded || exit 1
+fi
+phase=replacing
 if [[ $action == install ]]; then
     mv -f "$work/new" "$binary"
     mv -f "$work/new.plist" "$plist"
@@ -116,5 +131,5 @@ if [[ $action == install ]]; then
 else
     rm -f "$plist" "$binary"
 fi
-changed=false
+phase=idle
 echo "$action complete"
