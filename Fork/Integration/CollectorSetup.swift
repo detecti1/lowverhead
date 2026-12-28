@@ -148,6 +148,7 @@ enum CollectorSetup {
                                  [text("Start fresh", "全新开始"), text("Copy from Stats", "从 Stats 复制")])
                 if choice == 1 { store.copyStatsPreferences(source) }
             }
+            store.applyFreshMenubarStyles()
             store.set(key: ready, value: true)
         } else {
             DispatchQueue.global(qos: .utility).async {

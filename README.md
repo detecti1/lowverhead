@@ -20,9 +20,11 @@ You choose what appears in the menu bar. Even if you show just two temperatures,
 
 ## Coming from Stats
 
-You can run Lowverhead alongside Stats and import your Stats preferences once. The apps keep separate settings and history. The import skips accounts and network permissions.
+Lowverhead and Stats can run side by side with separate settings and history. A one-time import copies preferences, excluding accounts and network permissions.
 
-The [Stats feature overview](https://github.com/exelban/stats/blob/v3.1.6/README.md#features) covers the monitoring modules. A few differences matter when switching.
+**Start fresh** enables Lowverhead styles for four menu bar widgets. Importing or upgrading preserves your existing style choices.
+
+The [Stats feature overview](https://github.com/exelban/stats/blob/v3.1.6/README.md#features) covers shared modules. Three differences matter when switching.
 
 - Lowverhead shows fan speeds and leaves fan control to macOS.
 - System Stats, public IP lookups and desktop widgets are unavailable.
@@ -30,11 +32,11 @@ The [Stats feature overview](https://github.com/exelban/stats/blob/v3.1.6/README
 
 ## Getting started
 
-Lowverhead currently targets Apple Silicon Macs. There is no public binary release yet. Local builds are self-signed and have not been notarized by Apple.
+Lowverhead targets Apple Silicon Macs. There is no public binary yet. Local builds are self-signed and have not been notarized by Apple.
 
 First launch requires administrator approval to install a [read-only system service](CollectorHelper/README.md). It starts on demand so process rankings can include processes your account cannot inspect directly. Only the installing account can use it.
 
-Before deleting Lowverhead, open **Settings → Process rankings** and click **Uninstall** next to **Remove service and quit**. The [Chinese user guide](docs/guide.zh-CN.md) also covers local builds and service recovery.
+Before deleting the app, open **Settings → Process rankings** and click **Uninstall** beside **Remove service and quit**. For local builds and recovery, see the [Chinese guide](docs/guide.zh-CN.md).
 
 ## Upstream and license
 

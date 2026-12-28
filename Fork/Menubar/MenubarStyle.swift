@@ -1,6 +1,25 @@
 import AppKit
 
-/// One independent opt-in per supported module and widget, outside Stats' preference keys.
+private let styledWidgets: [(String, widget_t)] = [
+    ("CPU", .barChart), ("RAM", .pieChart), ("Sensors", .stack), ("Network", .speed)
+]
+
+private func styleKey(_ module: String, _ type: widget_t) -> String {
+    "Lowverhead.\(module).\(type.rawValue).style"
+}
+
+extension Store {
+    public func applyFreshMenubarStyles() {
+        // A successful Stats import skips the wizard. Reinstalling the service can also
+        // reach first-run setup with an existing profile that has no style keys.
+        guard !exist(key: "setupProcess"), !exist(key: "runAtLoginInitialized") else { return }
+        for (module, type) in styledWidgets {
+            let key = styleKey(module, type)
+            if !exist(key: key) { set(key: key, value: true) }
+        }
+    }
+}
+
 final class MenubarStyle: NSObject {
     private let key: String
     private let module: String
@@ -9,15 +28,12 @@ final class MenubarStyle: NSObject {
     private var changed: (() -> Void)?
 
     init?(module: String, type: widget_t, preview: Bool, config: NSDictionary?) {
-        switch (module, type) {
-        case ("CPU", .barChart), ("RAM", .pieChart), ("Sensors", .stack), ("Network", .speed): break
-        default: return nil
-        }
+        guard styledWidgets.contains(where: { $0 == (module, type) }) else { return nil }
         // Leave the upstream widget picker thumbnails alone.
         if preview && config?["Lowverhead"] as? Bool != true { return nil }
         self.module = module
         self.type = type
-        key = "Lowverhead.\(module).\(type.rawValue).style"
+        key = styleKey(module, type)
         enabled = preview || Store.shared.bool(key: key, defaultValue: false)
     }
 

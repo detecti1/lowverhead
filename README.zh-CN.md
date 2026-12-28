@@ -22,6 +22,8 @@ Lowverhead 通过 macOS 原生接口获取进程排行。多个模块同时需�
 
 Lowverhead 可以和 Stats 同时运行。首次启动时，你可以从 Stats 复制一次偏好设置。两款应用各自保存设置和历史记录，导入时会跳过账户信息和联网授权。
 
+选择「全新开始」时，四款菜单栏小组件默认启用 Lowverhead 样式。导入设置或升级时会保留原有的样式选择。
+
 [Stats 功能介绍](https://github.com/exelban/stats/blob/v3.1.6/README.md#features)列出了各个监控模块。迁移前有几点差异值得留意。
 
 - Lowverhead 显示风扇转速，调速由 macOS 负责。

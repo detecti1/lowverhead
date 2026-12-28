@@ -208,6 +208,45 @@ func captureSettings(_ settings: [NSView]) throws {
     try bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "settings.png"))
 }
 
+func checkFirstRunStyles() {
+    let store = Store.shared
+    let keys = ["Lowverhead.CPU.bar_chart.style", "Lowverhead.Sensors.sensors.style",
+                "Lowverhead.RAM.pie_chart.style", "Lowverhead.Network.speed.style"]
+    func check(_ condition: Bool, _ message: String) {
+        guard condition else {
+            fputs("Menu bar defaults: \(message)\n", stderr)
+            exit(1)
+        }
+    }
+    store.set(key: "runAtLoginInitialized", value: false)
+    store.applyFreshMenubarStyles()
+    check(keys.allSatisfy { !store.exist(key: $0) }, "changed an existing profile")
+    store.remove("runAtLoginInitialized")
+
+    store.copyStatsPreferences(["Network_widget": "speed"])
+    store.applyFreshMenubarStyles()
+    check(keys.allSatisfy { !store.exist(key: $0) }, "changed an imported profile")
+    store.remove("Network_widget")
+    store.remove("setupProcess")
+
+    // An import with no portable settings still goes through the fresh setup wizard.
+    store.copyStatsPreferences(["setupProcess": true])
+    store.applyFreshMenubarStyles()
+    let fresh = widgets()
+    let controls = fresh.compactMap { styleSwitch(in: $0.settings()) }
+    check(controls.map { $0.identifier?.rawValue } == keys && controls.allSatisfy { $0.state == .on },
+          "expected four enabled styles")
+    withExtendedLifetime(fresh) { controls[0].performClick(nil) }
+    store.applyFreshMenubarStyles()
+    let reloaded = Store()
+    check(!reloaded.bool(key: keys[0], defaultValue: true), "disabled style did not persist")
+    check(widgets().map { styleSwitch(in: $0.settings())?.state } == [.off, .on, .on, .on],
+          "lost a saved per-widget choice")
+    for key in keys { store.remove(key) }
+    print("Menu bar styles passed existing, imported, fresh and saved choices")
+}
+
+checkFirstRunStyles()
 let items = widgets()
 update(items)
 let original = try capture("default", items: items, dark: true)

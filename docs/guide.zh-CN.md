@@ -2,7 +2,7 @@
 
 [中文首页](../README.zh-CN.md) · [English](../README.md) · [服务权限](../CollectorHelper/README.md)
 
-CPU、传感器、内存和网速可以分别启用 [Lowverhead 菜单栏样式](menubar/README.md)。文档提供深浅色预览和每个小组件的设置步骤。
+全新配置默认启用 [Lowverhead 菜单栏样式](menubar/README.md)。CPU 柱状图、双行传感器读数、内存饼图和双行网速都能单独切换。导入 Stats 设置或升级时保留原有样式选择。
 
 ## 构建与首次启动
 
