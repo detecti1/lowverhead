@@ -246,11 +246,11 @@ open class Reader<T: Codable>: NSObject, ReaderInternal_p {
         return baseDelay + safety
     }
     
-    // Only the four resident readers measured together. Clock keeps its
+    // Group resident updates on period boundaries. Clock keeps its
     // wall-clock offset and delayed first read in startAlignedRepeater().
-    private var alignPeriod: Bool {
+    internal var alignPeriod: Bool {
         !self.popup && !self.preview &&
-        (self.module == .sensors || (self.history && [.CPU, .RAM, .GPU].contains(self.module)))
+        (self.module == .sensors || (self.history && [.CPU, .RAM, .GPU, .network].contains(self.module)))
     }
 
     private func startNormalRepeater() {

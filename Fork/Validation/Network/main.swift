@@ -149,6 +149,8 @@ final class ProcessTrafficFixture: UsageReader {
 // Start just before a period boundary, then vary the delay without changing the configured interval.
 let timed = ProcessTrafficFixture(.network, history: true)
 timed.setInterval(1)
+check(timed.alignPeriod && timed.interval == 1, "Resident traffic missed period alignment")
+check(!usage.alignPeriod, "A non-history reader inherited traffic alignment")
 timed.counters = Bandwidth(upload: 1_000, download: 2_000)
 timed.read()
 check(timed.usage.historyValues.isEmpty)
@@ -233,7 +235,7 @@ check(linkReads == 1)
 store.set(key: "Network_updateInterval", value: 5)
 let ranking = StatsNet.ProcessReader(.network)
 ranking.initStoreValues(title: "Network")
-check(ranking.popup && ranking.preview && ranking.interval == 5)
+check(ranking.popup && ranking.preview && ranking.interval == 5 && !ranking.alignPeriod)
 ranking.read()
 check(ranking.value == nil)
 ranking.unlock()
@@ -244,6 +246,7 @@ check(!ranking.active && ranking.value == nil)
 
 DB.shared.insert(key: "Network@ConnectivityReader", value: Network_Connectivity(status: false))
 let reader = ConnectivityReader(.network)
+check(!reader.alignPeriod, "Traffic alignment changed connectivity probes")
 var samples = [Network_Connectivity]()
 reader.callbackHandler = { if let sample = $0 { samples.append(sample) } }
 for mode in ["icmp", "http"] {
