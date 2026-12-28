@@ -41,9 +41,14 @@ if __name__ == "__main__":
         command = [sys.executable, root / "Kit/scripts/i18n.py"]
         if sys.argv[1:] == ["scan"]:
             # The upstream scanner searches for Swift files relative to the tables.
-            for folder in ("Stats", "Kit", "Modules", "Widgets", "SMC", "LaunchAtLogin"):
+            for folder in ("Stats", "Kit", "Modules", "Widgets", "SMC", "LaunchAtLogin", "Fork"):
                 for path in (root / folder).rglob("*.swift"):
-                    target = Path(temp) / path.relative_to(root)
+                    relative = path.relative_to(root)
+                    if folder == "Fork":
+                        if "Validation" in relative.parts:
+                            continue
+                        relative = Path("Stats") / relative
+                    target = Path(temp) / relative
                     target.parent.mkdir(parents=True, exist_ok=True)
                     target.symlink_to(path)
             command.append("scan")
