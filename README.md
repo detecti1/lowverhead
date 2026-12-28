@@ -26,11 +26,14 @@ Read each cell as **Stats → Lowverhead**. Each scenario shows the median of th
 | --- | ---: | ---: |
 | CPU time (s) | 11.36 → 8.06 (−29.0%) | 11.44 → 2.18 (−80.9%) |
 | Instructions (millions/s) | 271.3 → 138.0 (−49.1%) | 266.9 → 35.0 (−86.9%) |
+| CPU cycles (millions/s) | 128.8 → 82.0 (−36.3%) | 120.2 → 18.0 (−85.0%) |
 | Estimated process energy (mJ) | 6,068 → 2,566 (−57.7%) | 5,111 → 466 (−90.9%) |
 | Interrupt wakeups | 990 → 1,514 (+52.9%) | 1,161 → 181 (−84.4%) |
 | Package idle wakeups | 58 → 78 | 0 → 0 |
 
-Package idle wakeups varied widely with the displays on. CPU time and wakeups include reaped child processes. Instructions and energy cover only the main processes. Helpers and WindowServer are excluded. These estimates cannot predict battery life.
+Package idle wakeups varied widely with the displays on. CPU time and wakeups include reaped child processes. Instructions, CPU cycles and estimated energy cover only the main processes. Helpers and WindowServer are excluded. These estimates cannot predict battery life.
+
+We left out the memory comparison because the apps had been running for different lengths of time and had loaded different menus.
 
 ## Coming from Stats
 
