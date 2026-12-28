@@ -49,7 +49,7 @@ Lowverhead 可以和 Stats 同时运行。首次启动时，你可以从 Stats �
 
 ## 开始使用
 
-Lowverhead 目前面向搭载 Apple Silicon 的 Mac，尚未公开发布安装包。本地构建版本使用自签名证书，未经 Apple 公证。
+Lowverhead 面向搭载 Apple Silicon 的 Mac。可在 [GitHub Releases](https://github.com/detecti1/lowverhead/releases) 查看可用版本。打开前请用同一版本的 `SHA256SUMS` 校验 ZIP。应用使用自签名证书，未经 Apple 公证。
 
 首次启动时，需要管理员授权安装[只读系统服务](CollectorHelper/README.md)。服务按需启动，能将当前账户无权直接查看的进程纳入排行。只有安装服务的账户可以使用它。
 

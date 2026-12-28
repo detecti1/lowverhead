@@ -49,7 +49,7 @@ The [Stats feature overview](https://github.com/exelban/stats/blob/v3.1.6/README
 
 ## Getting started
 
-Lowverhead targets Apple Silicon Macs. There is no public binary yet. Local builds are self-signed and have not been notarized by Apple.
+Lowverhead targets Apple Silicon Macs. Check [GitHub Releases](https://github.com/detecti1/lowverhead/releases) for available builds. Verify the ZIP against the accompanying `SHA256SUMS` before opening it. Builds are self-signed and have not been notarized by Apple.
 
 First launch requires administrator approval to install a [read-only system service](CollectorHelper/README.md). It starts on demand so process rankings can include processes your account cannot inspect directly. Only the installing account can use it.
 
