@@ -144,8 +144,27 @@ public final class SensorPowerReader {
     private let lock = NSLock()
     private var previous: EnergySample?
     private var stalled = Set<String>()
+    private var lastSystemSample: TimeInterval?
+    private var joules: Double = 0
+    private var measuredSeconds: TimeInterval = 0
 
     public init() {}
+
+    // A missing SMC reading breaks the interval but preserves previously measured energy.
+    public func systemEnergy(watts: Double?, at time: TimeInterval) -> (wattHours: Double, averageWatts: Double)? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let watts, watts.isFinite, watts >= 0 else {
+            lastSystemSample = nil
+            return nil
+        }
+        defer { lastSystemSample = time }
+        guard let previous = lastSystemSample, time > previous else { return nil }
+        let elapsed = time - previous
+        joules += watts * elapsed
+        measuredSeconds += elapsed
+        return (joules / 3600, joules / measuredSeconds)
+    }
 
     public func prime() -> Set<String> {
         lock.lock()

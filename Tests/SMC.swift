@@ -211,6 +211,13 @@ final class SMCTests: XCTestCase {
             XCTAssertEqual(self.smc.getValue("TEST"), Double(value))
         }
     }
+    func testPowerZeroStillRequiresSuccessfulRead() {
+        self.fake.put("PSTR", "flt ", [0, 0, 0, 0])
+        XCTAssertNil(self.smc.getValue("PSTR"))
+        XCTAssertEqual(self.smc.getValue("PSTR", allowZero: true), 0)
+        self.fake.firmwareErrors["5:PSTR"] = 1
+        XCTAssertNil(self.smc.getValue("PSTR", allowZero: true))
+    }
     func testFanModesAndBitmaskAllowZero() {
         for key in ["F0Md", "F1Md", "F0md", "F1md", "FS! "] {
             self.fake.put(key, key == "FS! " ? "ui16" : "ui8 ", key == "FS! " ? [0, 0] : [0])

@@ -77,7 +77,7 @@ class Notifications: NotificationsWrapper {
     }
     
     internal func usageCallback(_ values: [Sensor_p]) {
-        let sensors = values.filter({ !$0.notificationThreshold.isEmpty })
+        let sensors = values.filter({ !$0.notificationThreshold.isEmpty && $0.previewValue != nil })
         let title = localizedString("Sensor threshold")
         
         for s in sensors {

@@ -13,8 +13,7 @@ func check(_ ok: Bool, line: Int = #line) {
 
 func sample(_ watts: Double?) {
     // A missing interval can leave the previous numeric reading on the sensor.
-    if let watts { cpu.value = watts }
-    cpu.powerUnavailable = watts == nil
+    cpu.setPowerReading(watts)
     list.sensors = [cpu]
     guard let row = list.previewSensors.first, row.key == cpu.key else {
         print("FAIL: missing power removed the selected sensor")
@@ -34,6 +33,15 @@ check(reading.format(reading.value) == "—" && peak != "—" && reading.format(
 sample(0)
 check(reading.minimum == 0 && reading.maximum == 12)
 check(reading.history.snapshot().compactMap { $0?.value } == [0.12, 0])
+let power = SensorPowerReader()
+check(power.systemEnergy(watts: 10, at: 1) == nil)
+check(power.systemEnergy(watts: 10, at: 361)?.wattHours == 1)
+check(power.systemEnergy(watts: nil, at: 362) == nil)
+check(power.systemEnergy(watts: 30, at: 800) == nil)
+let recovered = power.systemEnergy(watts: 30, at: 1160)
+check(recovered?.wattHours == 4 && recovered?.averageWatts == 20)
+let idle = power.systemEnergy(watts: 0, at: 1880)
+check(idle?.wattHours == 4 && idle?.averageWatts == 10)
 let source = LineChartData(capacity: 8)
 for time in [0.0, 3, 6, 15] {
     source.append(DoubleValue(time, at: Date(timeIntervalSince1970: time)))

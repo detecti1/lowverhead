@@ -17,8 +17,6 @@ internal class SensorsReader: Reader<Sensors_List> {
     
     internal var list: Sensors_List = Sensors_List()
     
-    private var lastRead: TimeInterval = ProcessInfo.processInfo.systemUptime
-    private let firstRead: TimeInterval = ProcessInfo.processInfo.systemUptime
     private let powerReader = SensorPowerReader()
     
     private var HIDState: Bool {
@@ -39,6 +37,7 @@ internal class SensorsReader: Reader<Sensors_List> {
     
     public override func stop() {
         super.stop()
+        _ = self.powerReader.systemEnergy(watts: nil, at: ProcessInfo.processInfo.systemUptime)
         self.resetHIDSensors()
     }
     
@@ -109,11 +108,13 @@ internal class SensorsReader: Reader<Sensors_List> {
             }
         }
         
-        for sensor in list {
-            if let newValue = SMC.shared.getValue(sensor.key) {
-                if let idx = list.firstIndex(where: { $0.key == sensor.key }) {
-                    list[idx].value = newValue
-                }
+        for index in list.indices {
+            let sensor = list[index]
+            if sensor.type == .power, var power = sensor as? Sensor {
+                power.setPowerReading(SMC.shared.getValue(sensor.key, allowZero: true))
+                list[index] = power
+            } else if let newValue = SMC.shared.getValue(sensor.key) {
+                list[index].value = newValue
             }
         }
         
@@ -141,7 +142,9 @@ internal class SensorsReader: Reader<Sensors_List> {
     public override func read() {
         #if arch(arm64)
         // Start alongside GPU before the per-key SMC reads.
-        let power = self.powerReader.read()
+        var power = self.powerReader.read()
+        #else
+        var power: [String: Double] = [:]
         #endif
         var sensors = self.list.sensors
         
@@ -149,6 +152,11 @@ internal class SensorsReader: Reader<Sensors_List> {
             guard sensors[i].group != .hid && !sensors[i].isComputed else { continue }
             if !self.unknownSensorsState && sensors[i].group == .unknown { continue }
             
+            if sensors[i].type == .power, var sensor = sensors[i] as? Sensor {
+                sensor.setPowerReading(SMC.shared.getValue(sensor.key, allowZero: true))
+                sensors[i] = sensor
+                continue
+            }
             var newValue = SMC.shared.getValue(sensors[i].key) ?? 0
             if sensors[i].type == .temperature && sensors[i].group == .CPU &&
                 (newValue < 10 || newValue > 120) { // fix for m2 broken sensors
@@ -191,13 +199,6 @@ internal class SensorsReader: Reader<Sensors_List> {
             }
         }
         
-        for i in sensors.indices where sensors[i].isComputed && sensors[i].type == .power {
-            guard var sensor = sensors[i] as? Sensor, sensor.powerUnavailable != nil else { continue }
-            let reading = power[sensor.key]
-            sensor.powerUnavailable = reading == nil
-            if let reading { sensor.value = reading }
-            sensors[i] = sensor
-        }
         #endif
         
         if !cpuSensors.isEmpty {
@@ -224,19 +225,15 @@ internal class SensorsReader: Reader<Sensors_List> {
             sensors[idx] = fan
         }
         
-        if let PSTRSensor = sensors.first(where: { $0.key == "PSTR"}), PSTRSensor.value > 0 {
-            let now = ProcessInfo.processInfo.systemUptime
-            let sinceLastRead = now - self.lastRead
-            let sinceFirstRead = now - self.firstRead
-            
-            if let totalIdx = sensors.firstIndex(where: {$0.key == "Total System Consumption"}), sinceLastRead > 0 {
-                sensors[totalIdx].value += PSTRSensor.value * sinceLastRead / 3600
-                if let avgIdx = sensors.firstIndex(where: {$0.key == "Average System Total"}), sinceFirstRead > 0 {
-                    sensors[avgIdx].value = sensors[totalIdx].value * 3600 / sinceFirstRead
-                }
-            }
-            
-            self.lastRead = now
+        let watts = sensors.first(where: { $0.key == "PSTR" })?.previewValue
+        if let energy = self.powerReader.systemEnergy(watts: watts, at: ProcessInfo.processInfo.systemUptime) {
+            power["Total System Consumption"] = energy.wattHours
+            power["Average System Total"] = energy.averageWatts
+        }
+        for i in sensors.indices where sensors[i].isComputed {
+            guard var sensor = sensors[i] as? Sensor, sensor.type == .power || sensor.type == .energy else { continue }
+            sensor.setPowerReading(power[sensor.key])
+            sensors[i] = sensor
         }
         
         // cut off low dc in voltage

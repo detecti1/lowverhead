@@ -200,8 +200,13 @@ public struct Sensor: Sensor_p, Codable {
     public var platforms: [Platform]
     public var isComputed: Bool = false
     public var average: Bool = false
-    // Only interval-based power sensors need a baseline before the first value.
+    // A failed power read has no numeric sample. Preserve the last value for formatting.
     var powerUnavailable: Bool? = nil
+
+    mutating func setPowerReading(_ reading: Double?) {
+        powerUnavailable = reading?.isFinite != true
+        if let reading, reading.isFinite { value = reading }
+    }
     
     public var unit: String {
         switch self.type {
