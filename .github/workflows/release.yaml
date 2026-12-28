@@ -68,6 +68,7 @@ jobs:
           ditto -x -k "$zip" "$RUNNER_TEMP/verify"
           app="$RUNNER_TEMP/verify/Lowverhead.app"
           codesign --verify --deep --strict "$app"
+          python3 Fork/Validation/entitlements.py "$app"
           "$app/Contents/MacOS/Lowverhead" --collector-preflight
           shasum -a 256 "$zip" > SHA256SUMS
           cp ".github/releases/$GITHUB_REF_NAME.md" release-notes.md
