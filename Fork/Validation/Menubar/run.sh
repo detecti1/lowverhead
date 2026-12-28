@@ -19,7 +19,7 @@ plutil -insert CFBundleExecutable -string Preview "$bundle/Info.plist"
 plutil -insert LSUIElement -bool true "$bundle/Info.plist"
 xcrun swiftc -O -module-cache-path "$out/Modules" -F "$products" -Xcc -I"$out/source/Kit/lldb" \
   -Xlinker -rpath -Xlinker "$products" -module-alias StatsCPU=CPU -module-alias StatsRAM=RAM -module-alias StatsNet=Net \
-  Palette.swift main.swift -o "$bundle/MacOS/Preview"
+  -module-alias StatsSensors=Sensors Palette.swift main.swift -o "$bundle/MacOS/Preview"
 cd "$work"
 CFFIXED_USER_HOME="$work/home" "$bundle/MacOS/Preview" "$out/source"
 echo "Preview: $work"

@@ -3,6 +3,7 @@ import Kit
 @testable import StatsCPU
 @testable import StatsRAM
 @testable import StatsNet
+@testable import StatsSensors
 
 func color(_ key: String, _ fallback: SColor) -> NSColor {
     SColor.fromString(Store.shared.string(key: key, defaultValue: fallback.key)).additional as! NSColor
@@ -313,6 +314,56 @@ private func checkMemoryPopup() throws {
 }
 
 // Exercise the real Reader.init replay, which a direct call to Popup would bypass.
+func checkCPUAndSensorReplay() {
+    Store.shared.set(key: "CPU_state", value: true)
+    Store.shared.set(key: "CPU_notifications_totalLoad_state", value: true)
+    Store.shared.set(key: "CPU_notifications_totalLoad_value", value: 75)
+    let load = CPU_Load(totalUsage: 0.8)
+    DB.shared.insert(key: "CPU@LoadReader", value: load, force: true)
+    let cpu = StatsCPU.CPU()
+    let fields = Mirror(reflecting: cpu)
+    guard let reader = fields.descendant("loadReader") as? StatsCPU.LoadReader,
+          reader.value?.totalUsage == load.totalUsage,
+          let chart = fields.descendant("popupView", "chartHistory") as? LineChartData,
+          let preview = fields.descendant("previewView", "chartHistory") as? LineChartData,
+          let alerts = fields.descendant("notificationsView") as? NotificationsWrapper else { fail("CPU replay fixture") }
+    func verifyCPU(_ count: Int) {
+        flush()
+        let streak = Mirror(reflecting: alerts).superclassMirror?.descendant("streak") as? [String: Int]
+        guard streak?["Stats_CPU_totalUsage"] == count,
+              [chart, preview].allSatisfy({ $0.snapshot().compactMap { $0 }.count == count }) else {
+            fail("CPU history or notifications counted the wrong number of live samples (expected \(count))")
+        }
+    }
+    verifyCPU(0)
+    reader.callback(load)
+    verifyCPU(1)
+
+    Store.shared.set(key: "Sensors_state", value: true)
+    let list = Sensors_List()
+    let power = StatsSensors.Sensor(key: "PSTR", name: "System Total", value: 12, group: .sensor, type: .power, platforms: [])
+    list.sensors = [power]
+    DB.shared.insert(key: "Sensors@SensorsReader", value: list, force: true)
+    let sensors = StatsSensors.Sensors()
+    let state = Mirror(reflecting: sensors)
+    guard let source = state.descendant("sensorsReader") as? StatsSensors.SensorsReader,
+          source.value?.sensors.first?.value == 12 else { fail("Sensor replay fixture") }
+    func verifySensors(_ count: Int) {
+        flush()
+        guard let charts = state.descendant("popupView", "chartHistory") as? [String: LineChartData],
+              let readings = state.descendant("previewView", "readings") as? [String: SensorReading],
+              (charts["PSTR"]?.snapshot().compactMap { $0 }.count ?? 0) == count,
+              (readings["PSTR"]?.history.snapshot().compactMap { $0 }.count ?? 0) == count else {
+            fail("Sensor history counted the wrong number of live samples (expected \(count))")
+        }
+    }
+    verifySensors(0)
+    source.callback(list)
+    verifySensors(1)
+    withExtendedLifetime((cpu, sensors)) {}
+    print("CPU and sensor replay excluded from live charts and CPU notification streaks")
+}
+
 func checkMemoryReplay() {
     guard let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"],
           FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?.resolvingSymlinksInPath() ==

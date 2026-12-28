@@ -107,10 +107,13 @@ public class Sensors: Module {
     private func usageCallback(_ raw: Sensors_List?) {
         guard let value = raw, self.enabled else { return }
         
-        self.popupView.usageCallback(value.sensors)
-        self.previewView.usageCallback(value.previewSensors)
+        // The synchronous launch replay can populate the menu but has no live sample time.
+        if self.sensorsReader != nil {
+            self.popupView.usageCallback(value.sensors)
+            self.previewView.usageCallback(value.previewSensors)
+            self.notificationsView.usageCallback(value.sensors)
+        }
         self.portalView.usageCallback(value.sensors)
-        self.notificationsView.usageCallback(value.sensors)
         
         let activeWidgets = self.menuBar.widgets.filter{ $0.isActive }
         activeWidgets.forEach { (w: SWidget) in

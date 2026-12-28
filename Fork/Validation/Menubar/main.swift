@@ -309,3 +309,4 @@ for widget in [speed, chart] as [WidgetWrapper] {
     precondition(idle != missing && idle == recovered)
 }
 checkMemoryReplay()
+checkCPUAndSensorReplay()
