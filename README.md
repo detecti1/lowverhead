@@ -16,24 +16,24 @@ Modules can share a process snapshot from native macOS APIs. **Sensors** keeps h
 
 ### Local comparison
 
-In our test, Lowverhead used **29% less CPU time than Stats with both displays on** and **81% less with both asleep**. With the displays on, Lowverhead recorded more wakeups.
+With both displays on and menus closed, Lowverhead used **37% less CPU time** than Stats in this test. Estimated energy for the main process was **53% lower**. Interrupt wakeups were close, with Lowverhead recording more in one of the three runs.
 
-We ran **Stats 3.1.5** and **Lowverhead 0.1.0** (development build `575b0e98`) together on an M5 Pro Mac running macOS 27.3.1. The Mac stayed awake on AC power. Both apps kept their own menu bar styles, with menus closed and connectivity checks off. CPU, memory, network and sensors refreshed every second and battery status every five seconds.
+We ran Stats and Lowverhead (candidate `7f6c86b0`) together during everyday use on an M5 Pro Mac running macOS 27.3.1 on AC power. Each app kept its own menu bar style. Connectivity checks were off. CPU, memory, network and sensors refreshed every second, and battery status every five seconds.
 
-Read each cell as **Stats → Lowverhead**. Each scenario shows the median of three 180-second runs. Percentages use unrounded medians.
+The table shows medians of three 180-second runs. Changes use unrounded medians. Package idle wakeups varied widely, so the last row shows the difference in counts.
 
-| Metric | Both displays on | Both displays asleep |
-| --- | ---: | ---: |
-| CPU time (s) | 11.36 → 8.06 (−29.0%) | 11.44 → 2.18 (−80.9%) |
-| Instructions (millions/s) | 271.3 → 138.0 (−49.1%) | 266.9 → 35.0 (−86.9%) |
-| CPU cycles (millions/s) | 128.8 → 82.0 (−36.3%) | 120.2 → 18.0 (−85.0%) |
-| Estimated process energy (mJ) | 6,068 → 2,566 (−57.7%) | 5,111 → 466 (−90.9%) |
-| Interrupt wakeups | 990 → 1,514 (+52.9%) | 1,161 → 181 (−84.4%) |
-| Package idle wakeups | 58 → 78 | 0 → 0 |
+| Metric | Stats 3.1.5 | Lowverhead 0.1.0 | Change |
+| --- | ---: | ---: | ---: |
+| CPU time (s) | 10.84 | 6.81 | −37.2% |
+| Instructions (millions/s) | 269.0 | 132.2 | −50.9% |
+| CPU cycles (millions/s) | 134.8 | 80.7 | −40.2% |
+| Estimated process energy (mJ) | 5,822 | 2,720 | −53.3% |
+| Interrupt wakeups | 1,133 | 1,114 | −1.7% |
+| Package idle wakeups | 18 | 14 | −4 |
 
-Package idle wakeups varied widely with the displays on. CPU time and wakeups include reaped child processes. Instructions, CPU cycles and estimated energy cover only the main processes. Helpers and WindowServer are excluded. These estimates cannot predict battery life.
+CPU time and wakeups include reaped child processes. Instructions, cycles and estimated energy cover only the main processes. Helpers and WindowServer are excluded. These estimates cannot predict battery life.
 
-We left out the memory comparison because the apps had been running for different lengths of time and had loaded different menus.
+Stats had just restarted, while Lowverhead had been running for over ten minutes. Their observed memory footprints (45.3 and 53.8 MiB, respectively) reflect different app and menu states.
 
 ## Coming from Stats
 
