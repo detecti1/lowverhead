@@ -4,7 +4,7 @@
 
 A lightweight, open-source system monitor for the macOS menu bar. A performance-focused fork of [Stats](https://github.com/exelban/stats).
 
-[中文说明](docs/guide.zh-CN.md) · [Menu bar examples](docs/menubar/README.md) · [Service permissions](CollectorHelper/README.md)
+[简体中文](README.zh-CN.md) · [Menu bar examples](docs/menubar/README.md) · [Service permissions](CollectorHelper/README.md)
 
 Lowverhead is independently maintained. Stats was created by Serhiy Mytrovtsiy. We thank the [upstream contributors and translators](docs/credits.md).
 
@@ -34,7 +34,7 @@ Lowverhead currently targets Apple Silicon Macs. There is no public binary relea
 
 First launch requires administrator approval to install a [read-only system service](CollectorHelper/README.md). It starts on demand so process rankings can include processes your account cannot inspect directly. Only the installing account can use it.
 
-Before deleting Lowverhead, open **Settings → Process rankings** and click **Uninstall** next to **Remove service and quit**.
+Before deleting Lowverhead, open **Settings → Process rankings** and click **Uninstall** next to **Remove service and quit**. The [Chinese user guide](docs/guide.zh-CN.md) also covers local builds and service recovery.
 
 ## Upstream and license
 
