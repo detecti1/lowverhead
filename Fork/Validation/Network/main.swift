@@ -139,12 +139,12 @@ final class ProcessTrafficFixture: UsageReader {
     var counters: Bandwidth?
     var elapsed: TimeInterval = 1
     private var uptime: TimeInterval = 0
-    override var sampleUptime: TimeInterval { uptime }
-    override var vpnConnection: Bool { true }
-    override func readProcessBandwidth() -> Bandwidth? {
+    override var sampleUptime: TimeInterval {
         uptime += elapsed
-        return counters
+        return uptime
     }
+    override var vpnConnection: Bool { true }
+    override func readProcessBandwidth() -> Bandwidth? { counters }
 }
 // Start just before a period boundary, then vary the delay without changing the configured interval.
 let timed = ProcessTrafficFixture(.network, history: true)
@@ -177,7 +177,6 @@ check(timed.usage.total.upload == 2_750 && timed.usage.total.download == 5_500)
 timed.elapsed = 0
 timed.read()
 check(timed.usage.historyValues.isEmpty, "Invalid time produced a rate")
-timed.terminate()
 
 let traffic = ProcessTrafficFixture(.network)
 traffic.counters = Bandwidth(upload: 10, download: 20)
@@ -285,10 +284,21 @@ func sendLoopbackDatagram() {
         }
     }
 }
-sendLoopbackDatagram()
-usage.read()
-check(usage.usage.bandwidth.upload >= 512 && usage.usage.bandwidth.download >= 512, "Missing loopback counters")
 usage.terminate()
+// Change sources on the same reader. The first interface snapshot establishes a new baseline.
+timed.elapsed = 0.5
+timed.read()
+check(timed.usage.historyValues == ["upload": 0, "download": 0])
+let beforeDatagram = timed.usage.total
+check(beforeDatagram.upload == 2_750 && beforeDatagram.download == 5_500)
+sendLoopbackDatagram()
+timed.read()
+let sent = timed.usage.total.upload - beforeDatagram.upload
+let received = timed.usage.total.download - beforeDatagram.download
+check(sent >= 512 && received >= 512, "Missing loopback bytes")
+check(timed.usage.bandwidth.upload == sent * 2 && timed.usage.bandwidth.download == received * 2,
+      "Half-second interface sample reported bytes instead of bytes per second")
+timed.terminate()
 ConnectivityReader.enabled = false
 reader.stop()
 waitFor("client closed the outstanding request") { clientClosed }
