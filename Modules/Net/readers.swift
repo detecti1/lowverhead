@@ -129,7 +129,8 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
     private let readLock = NSLock()
     private var lastInterfaceID: String = ""
     private var lastReader: String?
-    private var previousCounters: Bandwidth?
+    private var previousCounters: (bytes: Bandwidth, uptime: TimeInterval)?
+    var sampleUptime: TimeInterval { ProcessInfo.processInfo.systemUptime }
     
     private func isVirtualInterface(_ name: String) -> Bool {
         return self.virtualInterfacePrefixes.contains(where: { name.hasPrefix($0) })
@@ -171,7 +172,7 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
         get { Store.shared.string(key: "Network_reader", defaultValue: "interface") }
     }
     
-    private var vpnConnection: Bool {
+    var vpnConnection: Bool {
         if let settings = CFNetworkCopySystemProxySettings()?.takeRetainedValue() as? [String: Any], let scopes = settings["__SCOPED__"] as? [String: Any] {
             return scopes.keys.contains(where: { $0.contains("tap") || $0.contains("tun") || $0.contains("ppp") || $0.contains("ipsec") })
         }
@@ -313,27 +314,30 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
             current = self.readProcessBandwidth()
         }
         
-        // drop one-shot counter jumps (e.g. on reconnect) without relying on the reported link rate
-        let interval = self.interval ?? 1
-        let maxDelta = Int64(12_500_000_000 * interval) // 100 Gbps
+        let now = self.sampleUptime
         let adjustForVPN = self.VPNMode && self.vpnConnection
         let reachable = self.reachability.isReachable
         let usage = self.variablesQueue.sync {
+            // The first aligned interval may be much shorter than the configured period.
+            let elapsed = self.previousCounters.map { now - $0.uptime } ?? 0
             var delta = Bandwidth()
-            if !sourceChanged, let previous = self.previousCounters, let current {
+            if !sourceChanged, elapsed > 0, let previous = self.previousCounters?.bytes, let current {
+                let maxDelta = 12_500_000_000 * elapsed // 100 Gbps
                 delta.upload = max(0, current.upload - previous.upload)
                 delta.download = max(0, current.download - previous.download)
-                if delta.upload > maxDelta { delta.upload = 0 }
-                if delta.download > maxDelta { delta.download = 0 }
+                if Double(delta.upload) > maxDelta { delta.upload = 0 }
+                if Double(delta.download) > maxDelta { delta.download = 0 }
             }
             // A new source or the first snapshot after an outage only establishes a baseline.
-            let missing = sourceChanged || self.previousCounters == nil || current == nil
-            self.previousCounters = current
+            let missing = sourceChanged || elapsed <= 0 || current == nil
+            self.previousCounters = current.map { ($0, now) }
             self._usage.total.upload += delta.upload
             self._usage.total.download += delta.download
-            if adjustForVPN {
-                delta.upload /= 2
-                delta.download /= 2
+            // Only rates use the VPN correction. Totals remain in bytes.
+            if !missing {
+                let divisor = adjustForVPN ? elapsed * 2 : elapsed
+                delta.upload = Int64((Double(delta.upload) / divisor).rounded())
+                delta.download = Int64((Double(delta.download) / divisor).rounded())
             }
             self._usage.processBandwidthUnavailable = reader != "interface" && missing ? true : nil
             self._usage.bandwidth = delta

@@ -137,8 +137,46 @@ check(usage.usage.processBandwidthUnavailable == true && usage.usage.total.downl
 check(usage.usage.historyValues.isEmpty, "Missing process data entered history as zero")
 final class ProcessTrafficFixture: UsageReader {
     var counters: Bandwidth?
-    override func readProcessBandwidth() -> Bandwidth? { counters }
+    var elapsed: TimeInterval = 1
+    private var uptime: TimeInterval = 0
+    override var sampleUptime: TimeInterval { uptime }
+    override var vpnConnection: Bool { true }
+    override func readProcessBandwidth() -> Bandwidth? {
+        uptime += elapsed
+        return counters
+    }
 }
+// Start just before a period boundary, then vary the delay without changing the configured interval.
+let timed = ProcessTrafficFixture(.network, history: true)
+timed.setInterval(1)
+timed.counters = Bandwidth(upload: 1_000, download: 2_000)
+timed.read()
+check(timed.usage.historyValues.isEmpty)
+timed.elapsed = 0.25
+timed.counters = Bandwidth(upload: 1_250, download: 2_500)
+timed.read()
+check(timed.usage.historyValues == ["upload": 1_000, "download": 2_000], "Partial first interval distorted the rate")
+check(timed.usage.total.upload == 250 && timed.usage.total.download == 500)
+timed.elapsed = 2
+timed.counters = Bandwidth(upload: 3_250, download: 6_500)
+timed.read()
+check(timed.usage.historyValues == ["upload": 1_000, "download": 2_000], "Long sample distorted the rate")
+store.set(key: "Network_VPNMode", value: true)
+timed.elapsed = 0.5
+timed.counters = Bandwidth(upload: 3_750, download: 7_500)
+timed.read()
+check(timed.usage.historyValues == ["upload": 500, "download": 1_000])
+check(timed.usage.total.upload == 2_750 && timed.usage.total.download == 5_500, "VPN changed the total bytes")
+store.set(key: "Network_VPNMode", value: false)
+timed.counters = Bandwidth(upload: 1, download: 7_500 + 6_250_000_001)
+timed.read()
+check(timed.usage.historyValues == ["upload": 0, "download": 0], "Counter reset or impossible burst at half a second")
+check(timed.usage.total.upload == 2_750 && timed.usage.total.download == 5_500)
+timed.elapsed = 0
+timed.read()
+check(timed.usage.historyValues.isEmpty, "Invalid time produced a rate")
+timed.terminate()
+
 let traffic = ProcessTrafficFixture(.network)
 traffic.counters = Bandwidth(upload: 10, download: 20)
 traffic.read()
