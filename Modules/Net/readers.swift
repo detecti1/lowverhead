@@ -131,7 +131,14 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
     private var lastReader: String?
     typealias CounterSample = (bytes: Bandwidth, uptime: TimeInterval)
     private var previousCounters: CounterSample?
+    private var counterGeneration: UInt = 0
     var sampleUptime: TimeInterval { ProcessInfo.processInfo.systemUptime }
+
+    // Called on variablesQueue. An outstanding service request belongs to the old baseline.
+    private func invalidateCounters() {
+        counterGeneration &+= 1
+        previousCounters = nil
+    }
     
     private func isVirtualInterface(_ name: String) -> Bool {
         return self.virtualInterfacePrefixes.contains(where: { name.hasPrefix($0) })
@@ -229,7 +236,7 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
             if self.active {
                 self.resetWiFiDetails()
                 let usage = self.variablesQueue.sync {
-                    self.previousCounters = nil
+                    self.invalidateCounters()
                     self._usage.reset()
                     return self._usage
                 }
@@ -257,6 +264,7 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
     }
     
     public override func terminate() {
+        self.variablesQueue.sync { self.invalidateCounters() }
         self.resetWiFiDetails()
         self.reachability.stop()
         self.reachability.reachable = {}
@@ -269,7 +277,7 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
         let restarting = !self.active
         self.variablesQueue.sync {
             if restarting {
-                self.previousCounters = nil
+                self.invalidateCounters()
                 self._usage.resetBandwidth()
             }
             self._usage.wifiLocationAuthorization = nil
@@ -285,6 +293,7 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
     
     public override func stop() {
         super.stop()
+        self.variablesQueue.sync { self.invalidateCounters() }
         self.resetWiFiDetails()
         self.stopListeningForWifiEvents()
         self.wifiClient.delegate = nil
@@ -295,6 +304,7 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
         defer { self.readLock.unlock() }
         self.checkUsageReset()
         
+        let generation = self.variablesQueue.sync { self.counterGeneration }
         let interfaceID = self.interfaceID
         let reader = Self.reader
         let sourceChanged = interfaceID != self.lastInterfaceID || reader != self.lastReader
@@ -317,7 +327,8 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
         
         let adjustForVPN = self.VPNMode && self.vpnConnection
         let reachable = self.reachability.isReachable
-        let usage = self.variablesQueue.sync {
+        let usage = self.variablesQueue.sync { () -> Network_Usage? in
+            guard generation == self.counterGeneration else { return nil }
             // A ranking may have sampled the counters before our request reached the service.
             let previous = self.previousCounters
             self.previousCounters = current
@@ -344,7 +355,7 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
             self._usage.status = reachable
             return self._usage
         }
-        self.callback(usage)
+        if let usage { self.callback(usage) }
     }
     
     func readInterfaceStatus(_ interfaceID: String, wifiRate: (String) -> Double? = {
@@ -724,6 +735,7 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
     @objc func resetTotalNetworkUsage() {
         let date = Date()
         let usage = self.variablesQueue.sync {
+            self.invalidateCounters()
             self._usage.total = Bandwidth()
             self._usage.lastReset = date
             return self._usage

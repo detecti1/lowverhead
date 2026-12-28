@@ -139,6 +139,7 @@ final class ProcessTrafficFixture: UsageReader {
     var counters: Bandwidth?
     var elapsed: TimeInterval = 1
     var snapshotAge: TimeInterval = 0
+    var beforeReply: (() -> Void)?
     private var uptime: TimeInterval = 0
     override var sampleUptime: TimeInterval {
         uptime += elapsed
@@ -146,7 +147,9 @@ final class ProcessTrafficFixture: UsageReader {
     }
     override var vpnConnection: Bool { true }
     override func readProcessBandwidth() -> CounterSample? {
-        counters.map { ($0, sampleUptime - snapshotAge) }
+        let sample = counters.map { (bytes: $0, uptime: sampleUptime - snapshotAge) }
+        beforeReply?()
+        return sample
     }
 }
 // Start just before a period boundary, then vary the delay without changing the configured interval.
@@ -223,6 +226,21 @@ shared.counters = Bandwidth(upload: 65_000, download: 130_000)
 shared.read()
 check(shared.usage.historyValues == ["upload": 1_000_000, "download": 2_000_000], "Rate used reply times instead of scan times")
 check(shared.usage.total.upload - initialTotal.upload == 65_000 && shared.usage.total.download - initialTotal.download == 130_000)
+// Changing sources while the service is still sampling resets the totals.
+var lateCallbacks = 0
+shared.callbackHandler = { _ in lateCallbacks += 1 }
+shared.counters = Bandwidth(upload: 80_000, download: 150_000)
+shared.beforeReply = {
+    store.set(key: "Network_reader", value: "interface")
+    shared.resetTotalNetworkUsage()
+}
+shared.read()
+check(shared.usage.total.download == 0 && shared.usage.total.upload == 0, "Late sample restored old traffic totals")
+check(lateCallbacks == 0, "Late sample reached history")
+shared.beforeReply = nil
+store.set(key: "Network_reader", value: "process")
+shared.read()
+check(shared.usage.historyValues.isEmpty && lateCallbacks == 1, "Missing fresh baseline after switching back")
 shared.terminate()
 
 store.set(key: "Network_reader", value: "interface")
