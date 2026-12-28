@@ -138,13 +138,16 @@ check(usage.usage.historyValues.isEmpty, "Missing process data entered history a
 final class ProcessTrafficFixture: UsageReader {
     var counters: Bandwidth?
     var elapsed: TimeInterval = 1
+    var snapshotAge: TimeInterval = 0
     private var uptime: TimeInterval = 0
     override var sampleUptime: TimeInterval {
         uptime += elapsed
         return uptime
     }
     override var vpnConnection: Bool { true }
-    override func readProcessBandwidth() -> Bandwidth? { counters }
+    override func readProcessBandwidth() -> CounterSample? {
+        counters.map { ($0, sampleUptime - snapshotAge) }
+    }
 }
 // Start just before a period boundary, then vary the delay without changing the configured interval.
 let timed = ProcessTrafficFixture(.network, history: true)
@@ -205,6 +208,23 @@ traffic.read()
 check(traffic.usage.historyValues == ["upload": 0, "download": 0], "Lost the first valid zero after reconnect")
 traffic.active = false
 traffic.terminate()
+
+// The first reply reuses a ranking scan from 40 ms ago. The scans are 65 ms apart.
+let shared = ProcessTrafficFixture(.network)
+shared.elapsed = 1.040
+shared.snapshotAge = 0.040
+shared.counters = Bandwidth(upload: 0, download: 0)
+shared.read()
+check(shared.usage.historyValues.isEmpty)
+let initialTotal = shared.usage.total
+shared.elapsed = 0.025
+shared.snapshotAge = 0
+shared.counters = Bandwidth(upload: 65_000, download: 130_000)
+shared.read()
+check(shared.usage.historyValues == ["upload": 1_000_000, "download": 2_000_000], "Rate used reply times instead of scan times")
+check(shared.usage.total.upload - initialTotal.upload == 65_000 && shared.usage.total.download - initialTotal.download == 130_000)
+shared.terminate()
+
 store.set(key: "Network_reader", value: "interface")
 replay?.resetBandwidth()
 check(replay?.historyValues == ["upload": 0, "download": 0], "Interface inherited missing process traffic")

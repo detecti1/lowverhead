@@ -8,8 +8,8 @@ public enum RankingService {
 
     public static func ping() throws { try client.ping() }
 
-    public static func networkTotals() throws -> (count: Int, download: Int64, upload: Int64) {
-        try client.networkTotals()
+    public static func networkSample() throws -> (count: Int, download: Int64, upload: Int64, uptime: TimeInterval) {
+        try client.networkSample()
     }
 
     // The daemon returns only IDs and counters. Resolve display names locally for the visible rows.
@@ -71,7 +71,7 @@ public enum RankingService {
             catch CollectorClientError.warmingUp { continue }
             throw CollectorClientError.invalidReply
         }
-        let totals = try networkTotals()
+        let totals = try networkSample()
         print("Network processes=\(totals.count) download=\(totals.download) upload=\(totals.upload)")
         for combined in [false, true] {
             let rows = try sample(.RAM, token: token, limit: 8, combined: combined)

@@ -129,7 +129,8 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
     private let readLock = NSLock()
     private var lastInterfaceID: String = ""
     private var lastReader: String?
-    private var previousCounters: (bytes: Bandwidth, uptime: TimeInterval)?
+    typealias CounterSample = (bytes: Bandwidth, uptime: TimeInterval)
+    private var previousCounters: CounterSample?
     var sampleUptime: TimeInterval { ProcessInfo.processInfo.systemUptime }
     
     private func isVirtualInterface(_ name: String) -> Bool {
@@ -307,34 +308,33 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
         self.requestDetails(interfaceID)
         
         let hasAddresses = self.readInterfaceStatus(interfaceID)
-        let current: Bandwidth?
+        let current: CounterSample?
         if reader == "interface" {
-            current = hasAddresses ? self.getBytesInfo(interfaceID) : nil
+            current = hasAddresses ? self.getBytesInfo(interfaceID).map { ($0, self.sampleUptime) } : nil
         } else {
             current = self.readProcessBandwidth()
         }
         
-        let now = self.sampleUptime
         let adjustForVPN = self.VPNMode && self.vpnConnection
         let reachable = self.reachability.isReachable
         let usage = self.variablesQueue.sync {
-            // The first aligned interval may be much shorter than the configured period.
-            let elapsed = self.previousCounters.map { now - $0.uptime } ?? 0
+            // A ranking may have sampled the counters before our request reached the service.
+            let previous = self.previousCounters
+            self.previousCounters = current
+            // A new source or the first snapshot after an outage only establishes a baseline.
+            var missing = true
             var delta = Bandwidth()
-            if !sourceChanged, elapsed > 0, let previous = self.previousCounters?.bytes, let current {
+            if !sourceChanged, let previous, let current, current.uptime > previous.uptime {
+                missing = false
+                let elapsed = current.uptime - previous.uptime
                 let maxDelta = 12_500_000_000 * elapsed // 100 Gbps
-                delta.upload = max(0, current.upload - previous.upload)
-                delta.download = max(0, current.download - previous.download)
+                delta.upload = max(0, current.bytes.upload - previous.bytes.upload)
+                delta.download = max(0, current.bytes.download - previous.bytes.download)
                 if Double(delta.upload) > maxDelta { delta.upload = 0 }
                 if Double(delta.download) > maxDelta { delta.download = 0 }
-            }
-            // A new source or the first snapshot after an outage only establishes a baseline.
-            let missing = sourceChanged || elapsed <= 0 || current == nil
-            self.previousCounters = current.map { ($0, now) }
-            self._usage.total.upload += delta.upload
-            self._usage.total.download += delta.download
-            // Only rates use the VPN correction. Totals remain in bytes.
-            if !missing {
+                self._usage.total.upload += delta.upload
+                self._usage.total.download += delta.download
+                // Only rates use the VPN correction. Totals remain in bytes.
                 let divisor = adjustForVPN ? elapsed * 2 : elapsed
                 delta.upload = Int64((Double(delta.upload) / divisor).rounded())
                 delta.download = Int64((Double(delta.download) / divisor).rounded())
@@ -419,7 +419,7 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
         return nil
     }
     
-    func readProcessBandwidth() -> Bandwidth? {
+    func readProcessBandwidth() -> CounterSample? {
         #if STATS_UPSTREAM
         guard let output = nettop() else { return nil }
         
@@ -442,10 +442,10 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
             totalUpload += upload
         }
         
-        return foundCounters ? Bandwidth(upload: totalUpload, download: totalDownload) : nil
+        return foundCounters ? (Bandwidth(upload: totalUpload, download: totalDownload), self.sampleUptime) : nil
         #else
-        guard let totals = try? RankingService.networkTotals(), totals.count > 0 else { return nil }
-        return Bandwidth(upload: totals.upload, download: totals.download)
+        guard let sample = try? RankingService.networkSample(), sample.count > 0 else { return nil }
+        return (Bandwidth(upload: sample.upload, download: sample.download), sample.uptime)
         #endif
     }
     
