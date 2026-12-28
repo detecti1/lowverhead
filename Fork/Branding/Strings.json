@@ -6,8 +6,8 @@
   },
   "Swap used / currently allocated": {
     "en": "Swap used / currently allocated",
-    "zh-Hans": "交换空间已用量 / 当前已分配量",
-    "zh-Hant": "交換空間已用量 / 目前已分配量"
+    "zh-Hans": "SWAP 已用量 / 当前已分配量",
+    "zh-Hant": "SWAP 已用量 / 目前已分配量"
   },
   "Swap out ↑ / Swap in ↓": {
     "en": "Swap out ↑ / Swap in ↓",
