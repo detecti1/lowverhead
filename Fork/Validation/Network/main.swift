@@ -265,9 +265,9 @@ store.set(key: "Network_HTTPHost", value: httpHost)
 reader.start()
 check(reader.active && ConnectivityReader.pendingStatus == localizedString("Unknown"))
 waitFor("HTTP HEAD on loopback") { receivedHead }
-// Local TCP can bypass lo0 accounting. Send a known UDP payload to our own socket
-// so the bandwidth assertion does not depend on how URLSession delivered HEAD.
-func sendLoopbackDatagram() {
+// Local TCP can bypass lo0 accounting. On macOS 27 the interface counters can
+// advance in 1 KiB steps, so a single 512-byte datagram can report no change.
+func sendLoopbackDatagram() -> Int64 {
     let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
     check(fd >= 0, "UDP socket")
     defer { close(fd) }
@@ -276,13 +276,14 @@ func sendLoopbackDatagram() {
     address.sin_family = sa_family_t(AF_INET)
     address.sin_addr.s_addr = inet_addr("127.0.0.1")
     var size = socklen_t(address.sin_len)
-    let payload = [UInt8](repeating: 1, count: 512)
+    let payload = [UInt8](repeating: 1, count: 4096)
     withUnsafeMutablePointer(to: &address) {
         $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { target in
             check(Darwin.bind(fd, target, size) == 0 && getsockname(fd, target, &size) == 0, "UDP bind")
             check(sendto(fd, payload, payload.count, 0, target, size) == payload.count, "UDP send")
         }
     }
+    return Int64(payload.count)
 }
 usage.terminate()
 // Change sources on the same reader. The first interface snapshot establishes a new baseline.
@@ -291,11 +292,11 @@ timed.read()
 check(timed.usage.historyValues == ["upload": 0, "download": 0])
 let beforeDatagram = timed.usage.total
 check(beforeDatagram.upload == 2_750 && beforeDatagram.download == 5_500)
-sendLoopbackDatagram()
+let payloadBytes = sendLoopbackDatagram()
 timed.read()
 let sent = timed.usage.total.upload - beforeDatagram.upload
 let received = timed.usage.total.download - beforeDatagram.download
-check(sent >= 512 && received >= 512, "Missing loopback bytes")
+check(sent >= payloadBytes && received >= payloadBytes, "Missing loopback bytes")
 check(timed.usage.bandwidth.upload == sent * 2 && timed.usage.bandwidth.download == received * 2,
       "Half-second interface sample reported bytes instead of bytes per second")
 timed.terminate()
