@@ -81,10 +81,6 @@ internal class Popup: PopupWrapper {
         self.replay(self.processesCache, render: self.renderProcesses)
     }
     
-    public override func disappear() {
-        self.processes?.setLock(false)
-    }
-    
     public override func updateLayer() {
         self.chart?.display()
         self.memoryChart?.display()

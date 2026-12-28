@@ -100,7 +100,6 @@ internal class Preview: PreviewWrapper {
     }
     
     public override func unloadContent() {
-        self.processes?.setLock(false)
         self.arrangedSubviews.forEach { self.removeArrangedSubview($0) }
         self.subviews.forEach { $0.removeFromSuperview() }
         self.processes = nil
@@ -223,7 +222,6 @@ internal class Preview: PreviewWrapper {
     }
     
     public func numberOfProcessesUpdated() {
-        self.processes?.setLock(false)
         self.processes?.setNumberOfProcesses(self.numberOfProcesses)
         self.processesSection?.isHidden = self.numberOfProcesses == 0
         self.initializedProcesses = false

@@ -68,6 +68,7 @@ func checkPalette() throws {
     Store.shared.remove("RAM_historyExpanded")
     try checkClusters()
     try checkOverrides()
+    checkProcessRows()
     try checkMemoryPopup()
 }
 
@@ -163,6 +164,50 @@ private struct PreviewProcess: Process_p {
     let pid: Int
     let name: String
     let icon: NSImage
+}
+
+private func checkProcessRows() {
+    func descendants(_ view: NSView) -> [NSView] {
+        view.subviews.flatMap { [$0] + descendants($0) }
+    }
+    func tracking(_ type: NSEvent.EventType) -> NSEvent? {
+        NSEvent.enterExitEvent(with: type, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+                               context: nil, eventNumber: 0, trackingNumber: 0, userData: nil)
+    }
+    guard let enter = tracking(.mouseEntered), let exit = tracking(.mouseExited),
+          let click = NSEvent.mouseEvent(with: .leftMouseDown, location: .zero, modifierFlags: [], timestamp: 0,
+                                         windowNumber: 0, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)
+    else { fail("Missing process row mouse events") }
+    let first = PreviewProcess(pid: -101, name: "First", icon: NSImage(size: NSSize(width: 16, height: 16)))
+    let next = PreviewProcess(pid: -202, name: "Next", icon: NSImage(size: NSSize(width: 16, height: 16)))
+    for detailed in [false, true] {
+        let list = ProcessesView(values: [("Usage", nil)], n: 2, showPID: detailed, showChart: detailed)
+        let rows = list.arrangedSubviews.dropFirst().compactMap { $0 as? ProcessView }
+        guard rows.count == 2 else { fail("Missing process rows") }
+        for (index, row) in rows.enumerated() {
+            list.set(index, index == 0 ? first : next, ["1 MB"])
+            let views = descendants(row)
+            guard !views.contains(where: { $0 is NSButton }), let icon = views.compactMap({ $0 as? NSImageView }).first,
+                  icon.image != nil, !row.trackingAreas.isEmpty else { fail("Expected a read-only row with a tracked icon") }
+            row.updateLayer()
+            let normal = row.layer?.backgroundColor
+            row.mouseEntered(with: enter)
+            row.updateLayer()
+            let hover = row.layer?.backgroundColor
+            row.mouseDown(with: click)
+            row.updateLayer()
+            guard normal != hover, row.layer?.backgroundColor == hover, !icon.isHidden else { fail("Click changed the hovered row") }
+            row.mouseExited(with: exit)
+            row.updateLayer()
+            guard row.layer?.backgroundColor == normal else { fail("Process row stayed selected") }
+        }
+        for (index, row) in rows.enumerated() {
+            let replacement = index == 0 ? next : first
+            list.set(index, replacement, ["2 MB"])
+            guard row.toolTip?.contains(String(replacement.pid)) == true else { fail("Clicked rank did not follow its new PID") }
+        }
+    }
+    print("Read-only rankings passed hover, click, icons and PID changes in popup and preview rows")
 }
 
 private func checkMemoryPopup() throws {

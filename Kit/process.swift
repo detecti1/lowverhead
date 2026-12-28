@@ -30,7 +30,6 @@ public class ProcessesView: NSStackView {
     private let showChart: Bool
     private var list: [ProcessView] = []
     private var header: ProcessView? = nil
-    private var windowObserver: NSObjectProtocol? = nil
     
     public init(frame: NSRect = .zero, values: [ProcessHeader], n: Int = 0, showPID: Bool = false, showChart: Bool = false, iconSize: CGFloat = 12) {
         self.iconSize = iconSize
@@ -55,32 +54,6 @@ public class ProcessesView: NSStackView {
         fatalError("init(coder:) has not been implemented")
     }
     
-    deinit {
-        if let observer = self.windowObserver {
-            NotificationCenter.default.removeObserver(observer)
-        }
-    }
-    
-    public override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        
-        if let observer = self.windowObserver {
-            NotificationCenter.default.removeObserver(observer)
-            self.windowObserver = nil
-        }
-        self.setLock(false)
-        if let window = self.window {
-            self.windowObserver = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
-                self?.setLock(false)
-            }
-        }
-    }
-    
-    public override func viewDidHide() {
-        super.viewDidHide()
-        self.setLock(false)
-    }
-    
     private func makeRow(header: Bool = false, alternate: Bool = false) -> ProcessView {
         let detailed = self.showPID || self.showChart
         let size = CGSize(width: self.frame.width > 0 ? self.frame.width : 264, height: detailed ? (header ? 24 : 28) : ProcessView.height)
@@ -101,10 +74,6 @@ public class ProcessesView: NSStackView {
             self.addArrangedSubview(view)
             self.list.append(view)
         }
-    }
-    
-    public func setLock(_ newValue: Bool) {
-        self.list.forEach{ $0.setLock(newValue) }
     }
     
     public func clear(_ symbol: String = "") {
@@ -129,11 +98,9 @@ public class ProcessView: NSStackView {
     private let alternate: Bool
     private let detailed: Bool
     private var pid: Int? = nil
-    private var lock: Bool = false
     private var hovered: Bool = false
     
     private var imageView: NSImageView = NSImageView()
-    private var killView: NSButton = NSButton()
     private var labelView: LabelField = {
         let view = LabelField()
         view.cell?.truncatesLastVisibleLine = true
@@ -175,20 +142,7 @@ public class ProcessView: NSStackView {
         let iconSize: CGFloat = self.detailed ? 18 : iconSize
         self.imageView.translatesAutoresizingMaskIntoConstraints = false
         self.imageView.imageScaling = .scaleProportionallyDown
-        self.killView.bezelStyle = .regularSquare
-        self.killView.translatesAutoresizingMaskIntoConstraints = false
-        self.killView.imageScaling = .scaleNone
-        self.killView.image = iconFromSymbol(name: "xmark", scale: .small)
-        self.killView.contentTintColor = .secondaryLabelColor
-        self.killView.isBordered = false
-        self.killView.action = #selector(self.kill)
-        self.killView.target = self
-        self.killView.toolTip = localizedString("Kill process")
-        self.killView.focusRingType = .none
-        self.killView.isHidden = true
-        self.killView.isEnabled = false
         imageBox.addSubview(self.imageView)
-        imageBox.addSubview(self.killView)
         
         if self.detailed {
             let process = NSStackView()
@@ -231,10 +185,6 @@ public class ProcessView: NSStackView {
             self.imageView.centerYAnchor.constraint(equalTo: imageBox.centerYAnchor),
             self.imageView.widthAnchor.constraint(equalToConstant: iconSize),
             self.imageView.heightAnchor.constraint(equalToConstant: iconSize),
-            self.killView.centerXAnchor.constraint(equalTo: self.imageView.centerXAnchor),
-            self.killView.centerYAnchor.constraint(equalTo: self.imageView.centerYAnchor),
-            self.killView.widthAnchor.constraint(equalToConstant: iconSize),
-            self.killView.heightAnchor.constraint(equalToConstant: iconSize),
             self.labelView.heightAnchor.constraint(equalToConstant: 16)
         ])
         
@@ -305,9 +255,7 @@ public class ProcessView: NSStackView {
     public override var wantsUpdateLayer: Bool { true }
     
     public override func updateLayer() {
-        if self.lock {
-            self.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.1).cgColor
-        } else if self.hovered {
+        if self.hovered {
             self.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.05).cgColor
         } else {
             self.layer?.backgroundColor = self.alternate ? NSColor.alternatingContentBackgroundColors[1].cgColor : NSColor.clear.cgColor
@@ -317,27 +265,15 @@ public class ProcessView: NSStackView {
     public override func mouseEntered(with: NSEvent) {
         guard !self.header else { return }
         self.hovered = true
-        if self.lock {
-            self.imageView.isHidden = true
-            self.killView.isHidden = false
-        }
         self.needsDisplay = true
     }
     
     public override func mouseExited(with: NSEvent) {
         self.hovered = false
-        self.imageView.isHidden = false
-        self.killView.isHidden = true
         self.needsDisplay = true
     }
     
-    public override func mouseDown(with: NSEvent) {
-        guard !self.header, self.pid != nil else { return }
-        self.setLock(!self.lock)
-    }
-    
     fileprivate func set(_ process: Process_p?, _ values: [String], usage: ColorValue?) {
-        if self.lock && process?.pid != self.pid { return }
         guard let process else {
             self.clear()
             return
@@ -352,7 +288,6 @@ public class ProcessView: NSStackView {
         }
         self.pid = process.pid
         self.pidView?.stringValue = "\(process.pid)"
-        self.killView.isEnabled = process.pid > 0
         if let usage {
             let value = usage.value.isFinite ? min(max(usage.value, 0), 1) : 0
             self.bar?.setValue(ColorValue(value, color: usage.color))
@@ -376,27 +311,11 @@ public class ProcessView: NSStackView {
         self.bar?.setValue(ColorValue(0))
         self.bar?.toolTip = nil
         self.imageView.image = nil
-        self.killView.isEnabled = false
         self.pid = nil
-        self.setLock(false)
         self.toolTip = symbol
-    }
-    
-    fileprivate func setLock(_ state: Bool) {
-        self.lock = state && self.pid != nil
-        self.imageView.isHidden = self.lock
-        self.killView.isHidden = !self.lock
-        self.needsDisplay = true
     }
     
     fileprivate func setColor(_ idx: Int, _ color: NSColor) {
         self.colorViews[idx]?.setColor(color)
-    }
-    
-    @objc private func kill() {
-        if let pid = self.pid, pid > 0 {
-            _ = syncShell("kill -9 \(pid)")
-            self.clear()
-        }
     }
 }

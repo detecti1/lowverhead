@@ -101,10 +101,6 @@ internal class Popup: PopupWrapper {
         replay(loadCache, render: renderLoad)
     }
 
-    public override func disappear() {
-        processes?.setLock(false)
-    }
-
     private func resizeHistory(_ count: Int) {
         chartHistory.resize(count)
         pressureHistory.resize(count)

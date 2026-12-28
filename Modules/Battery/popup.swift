@@ -111,10 +111,6 @@ internal class Popup: PopupWrapper {
         self.chart?.display()
     }
     
-    public override func disappear() {
-        self.processes?.setLock(false)
-    }
-    
     // MARK: - Views
     
     private func initDashboard() -> NSView {

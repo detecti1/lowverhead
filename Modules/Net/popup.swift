@@ -179,10 +179,6 @@ internal class Popup: PopupWrapper {
         self.replay(self.connectivityCache, render: self.renderConnectivity)
     }
     
-    public override func disappear() {
-        self.processes?.setLock(false)
-    }
-    
     // MARK: - Views
     
     private func initDashboard() -> NSView {

@@ -111,10 +111,6 @@ internal class Popup: PopupWrapper {
         self.diskViews.forEach { $0.appear() }
     }
     
-    public override func disappear() {
-        self.processes?.setLock(false)
-    }
-    
     // MARK: - Views
     
     private func initDashboard() -> NSView {
