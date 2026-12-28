@@ -185,7 +185,12 @@ internal class Popup: PopupWrapper {
         addSection(detail)
     }
 
-    public func loadCallback(_ value: RAM_Usage) {
+    public func loadCallback(_ value: RAM_Usage, cached: Bool = false) {
+        // A saved snapshot can populate the summary but has no live sample time.
+        if cached {
+            apply(value, to: loadCache, render: renderLoad)
+            return
+        }
         loadCallback(value, uptime: ProcessInfo.processInfo.systemUptime)
     }
 

@@ -239,3 +239,57 @@ private func checkMemoryPopup() throws {
     precondition(ram.arrangedSubviews.count == 3)
     ram.releaseContent()
 }
+
+// Exercise the real Reader.init replay, which a direct call to Popup would bypass.
+func checkMemoryReplay() {
+    guard let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"],
+          FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?.resolvingSymlinksInPath() ==
+            URL(fileURLWithPath: home + "/Library/Application Support").resolvingSymlinksInPath(),
+          Bundle.main.bundleIdentifier?.hasPrefix("local.lowverhead.preview.") == true,
+          Bundle.main.object(forInfoDictionaryKey: "TeamId") is String else { fail("Expected an isolated preview bundle") }
+    Store.shared.set(key: "RAM_state", value: true)
+    Store.shared.set(key: "RAM_processes", value: 0)
+    let gb = 1_073_741_824.0
+    func sample(_ pages: Int64) -> RAM_Usage {
+        RAM_Usage(total: 32 * gb, used: 22 * gb, free: 10 * gb,
+                  active: 16 * gb, inactive: gb, wired: 4 * gb, compressed: 3 * gb,
+                  app: 15 * gb, cache: gb, swap: Swap(total: 4 * gb, used: 2 * gb, free: 2 * gb),
+                  pressure: Pressure(level: 1, value: .normal, percentage: 45), swapins: pages, swapouts: pages * 2)
+    }
+    DB.shared.insert(key: "RAM@UsageReader", value: sample(1), force: true)
+    let module = StatsRAM.RAM()
+    let fields = Mirror(reflecting: module)
+    guard let reader = fields.descendant("usageReader") as? StatsRAM.UsageReader,
+          let popup = fields.descendant("popupView") as? StatsRAM.Popup else { fail("Missing RAM module") }
+    let state = Mirror(reflecting: popup)
+    guard let cache = state.descendant("loadCache") as? PopupCache<RAM_Usage>,
+          let usage = state.descendant("chartHistory") as? LineChartData,
+          let pressure = state.descendant("pressureHistory") as? LineChartData,
+          let input = state.descendant("activityHistory", "input") as? LineChartData,
+          let output = state.descendant("activityHistory", "output") as? LineChartData else { fail("Missing RAM history") }
+    func points(_ data: LineChartData) -> [Double] { data.snapshot().compactMap { $0?.value } }
+    flush()
+    guard cache.value?.swapins == 1, points(usage).isEmpty, points(pressure).isEmpty else {
+        fail("The saved RAM snapshot should only populate the summary")
+    }
+    reader.callback(sample(4001))
+    flush()
+    guard points(usage).count == 1, points(pressure).count == 1, points(input).isEmpty, points(output).isEmpty else {
+        fail("The first live RAM sample must establish a fresh swap baseline")
+    }
+    popup.prepareForDisplay()
+    reader.callback(sample(4001))
+    flush()
+    guard points(input) == [0], points(output) == [0] else { fail("Lost a valid zero swap rate") }
+    popup.releaseContent()
+    reader.callback(sample(4002))
+    flush()
+    popup.prepareForDisplay()
+    guard points(usage).count == 3, points(pressure).count == 3,
+          points(input).count == 2, let rate = points(input).last, rate > 0, points(output).last == 2 * rate else {
+        fail("RAM history did not survive popup release and reopen")
+    }
+    popup.releaseContent()
+    withExtendedLifetime(module) {} // The reader callback captures its module weakly.
+    print("RAM snapshot replay, first live sample, zero swap and hidden history passed")
+}

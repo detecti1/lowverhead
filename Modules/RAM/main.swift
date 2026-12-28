@@ -161,7 +161,8 @@ public class RAM: Module {
     private func loadCallback(_ raw: RAM_Usage?) {
         guard let value = raw, self.enabled else { return }
         
-        self.popupView.loadCallback(value)
+        // Reader replays its saved value synchronously, before the assignment in init.
+        self.popupView.loadCallback(value, cached: self.usageReader == nil)
         self.portalView.callback(value)
         self.notificationsView.loadCallback(value)
         self.previewView.loadCallback(value)

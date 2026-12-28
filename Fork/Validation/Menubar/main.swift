@@ -308,3 +308,4 @@ for widget in [speed, chart] as [WidgetWrapper] {
     let recovered = try capture("recovered", items: [widget], dark: true)
     precondition(idle != missing && idle == recovered)
 }
+checkMemoryReplay()

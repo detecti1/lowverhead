@@ -13,6 +13,8 @@ PYTHONPATH="$out/source/Fork/Build" python3 -B -c \
   'from branding import apply_labels; from pathlib import Path; import sys; apply_labels(Path(sys.argv[1]))' "$bundle/Resources"
 plutil -create xml1 "$bundle/Info.plist"
 plutil -insert CFBundleIdentifier -string "local.lowverhead.preview.$(uuidgen)" "$bundle/Info.plist"
+# The unbranded test framework initializes the upstream widget suite in Module.init.
+plutil -insert TeamId -string "local.lowverhead.$(uuidgen)" "$bundle/Info.plist"
 plutil -insert CFBundleExecutable -string Preview "$bundle/Info.plist"
 plutil -insert LSUIElement -bool true "$bundle/Info.plist"
 xcrun swiftc -O -module-cache-path "$out/Modules" -F "$products" -Xcc -I"$out/source/Kit/lldb" \
