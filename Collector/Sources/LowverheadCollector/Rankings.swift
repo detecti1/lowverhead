@@ -31,7 +31,9 @@ final class Rankings {
             case .ping:
                 return .pong
             case .networkTotals:
-                return try network.totals()
+                return try network.totals(includeUptime: false)
+            case .networkSample:
+                return try network.totals(includeUptime: true)
             case let .network(token, limit):
                 return try network.ranking(token: token, limit: limit)
             case let .ram(combined, limit):

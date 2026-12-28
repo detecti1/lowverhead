@@ -19,12 +19,15 @@ final class TransportTests: XCTestCase {
 
     func testHandshakePreservesOldClientsAndDetectsOldDaemons() {
         let legacy = xpc_dictionary_create_empty()
-        xpc_dictionary_set_int64(legacy, "v1", 1)
         let current = Request.ping.message
-        XCTAssertEqual(xpc_dictionary_get_int64(current, "v1"), 9)
-        guard case .ping? = Request(legacy) else { return XCTFail() }
-        xpc_dictionary_set_int64(legacy, "v1", 6)
-        guard case .ping? = Request(legacy), case .ping? = Request(current) else { return XCTFail() }
+        XCTAssertEqual(xpc_dictionary_get_int64(current, "v1"), 11)
+        for opcode: Int64 in [1, 6, 9] {
+            xpc_dictionary_set_int64(legacy, "v1", opcode)
+            guard case .ping? = Request(legacy) else { return XCTFail("Legacy ping rejected") }
+        }
+        guard case .ping? = Request(current) else { return XCTFail() }
+        XCTAssertEqual(xpc_dictionary_get_int64(Request.networkTotals.message, "v1"), 8)
+        XCTAssertEqual(xpc_dictionary_get_int64(Request.networkSample.message, "v1"), 10)
         let token = UUID()
         XCTAssertEqual(xpc_dictionary_get_int64(Request.cpu(token: token, limit: 8).message, "v1"), 3)
         XCTAssertEqual(xpc_dictionary_get_int64(Request.disk(token: token, limit: 8).message, "v1"), 4)
@@ -35,6 +38,7 @@ final class TransportTests: XCTestCase {
         guard case .cpu(token, 15)? = Request(Request.cpu(token: token, limit: 15).message),
               case .network(token, 8)? = Request(Request.network(token: token, limit: 8).message),
               case .networkTotals? = Request(Request.networkTotals.message),
+              case .networkSample? = Request(Request.networkSample.message),
               case .power(token, 8)? = Request(Request.power(token: token, limit: 8).message),
               case .disk(token, 1)? = Request(Request.disk(token: token, limit: 1).message),
               case .ram(true, 3)? = Request(Request.ram(combined: true, limit: 3).message) else {
@@ -46,14 +50,15 @@ final class TransportTests: XCTestCase {
         XCTAssertNil(Request(Request.network(token: token, limit: 16).message))
         XCTAssertNil(Request(Request.ram(combined: true, limit: 16).message))
         let unknown = Request.ping.message
-        xpc_dictionary_set_int64(unknown, "v1", 10)
+        xpc_dictionary_set_int64(unknown, "v1", 12)
         XCTAssertNil(Request(unknown))
         let badToken = Request.cpu(token: token, limit: 1).message
         xpc_dictionary_set_string(badToken, "token", token.uuidString)
         XCTAssertNil(Request(badToken))
-        let badTotals = Request.networkTotals.message
-        xpc_dictionary_set_int64(badTotals, "pid", 1)
-        XCTAssertNil(Request(badTotals))
+        for message in [Request.networkTotals.message, Request.networkSample.message] {
+            xpc_dictionary_set_int64(message, "pid", 1)
+            XCTAssertNil(Request(message))
+        }
         let badRAM = Request.ram(combined: false, limit: 1).message
         xpc_dictionary_set_string(badRAM, "combined", "true")
         XCTAssertNil(Request(badRAM))
@@ -76,7 +81,9 @@ final class TransportTests: XCTestCase {
             (.power([usage]), ["power": process]),
             (.disk([disk]), ["disk": ["_0": [["pid": 7, "read": 2, "write": 3, "elapsedSeconds": 0.5]]]]),
             (.network([network]), ["network": ["_0": [["pid": 7, "download": 4, "upload": 5]]]]),
-            (.networkTotals(count: 1, download: 4, upload: 5), ["networkTotals": ["count": 1, "download": 4, "upload": 5]])
+            (.networkTotals(count: 1, download: 4, upload: 5), ["networkTotals": ["count": 1, "download": 4, "upload": 5]]),
+            (.networkSample(count: 1, download: 4, upload: 5, uptime: 1.25),
+             ["networkSample": ["count": 1, "download": 4, "upload": 5, "uptime": 1.25]])
         ]
         for (reply, expected) in cases {
             let data = try JSONEncoder().encode(reply)

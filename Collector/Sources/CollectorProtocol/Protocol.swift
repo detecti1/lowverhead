@@ -25,10 +25,13 @@ package enum Request {
     case power(token: UUID, limit: Int)
     case network(token: UUID, limit: Int)
     case networkTotals
+    case networkSample
 
-    // Keep the original opcodes for existing clients. Old daemons reject the new
-    // ping, so app setup offers Repair before relying on POWER and network operations.
-    private enum Operation: Int64 { case legacyPing = 1, ram, cpu, disk, power, pingWithPower, network, networkTotals, pingWithNetwork }
+    // Keep older clients working. New clients require a daemon that timestamps traffic samples.
+    private enum Operation: Int64 {
+        case legacyPing = 1, ram, cpu, disk, power, pingWithPower, network, networkTotals, pingWithNetwork
+        case networkSample, pingWithNetworkSample
+    }
     package static let limits = 1...15
 
     package var message: xpc_object_t {
@@ -44,9 +47,11 @@ package enum Request {
         let operation: Operation
         switch self {
         case .ping:
-            operation = .pingWithNetwork
+            operation = .pingWithNetworkSample
         case .networkTotals:
             operation = .networkTotals
+        case .networkSample:
+            operation = .networkSample
         case let .network(token, limit):
             operation = .network
             delta(token, limit)
@@ -72,15 +77,16 @@ package enum Request {
         guard xpc_get_type(object) == XPC_TYPE_DICTIONARY,
               let operation = Operation(rawValue: xpc_dictionary_get_int64(object, "v1")) else { return nil }
         let count = xpc_dictionary_get_count(object)
-        if operation == .networkTotals {
+        switch operation {
+        case .networkTotals, .networkSample:
             guard count == 1 else { return nil }
-            self = .networkTotals
+            self = operation == .networkSample ? .networkSample : .networkTotals
             return
-        }
-        if operation == .legacyPing || operation == .pingWithPower || operation == .pingWithNetwork {
+        case .legacyPing, .pingWithPower, .pingWithNetwork, .pingWithNetworkSample:
             guard count == 1 else { return nil }
             self = .ping
             return
+        default: break
         }
         let limit = Int(xpc_dictionary_get_int64(object, "limit"))
         guard count == 3, Self.limits.contains(limit) else { return nil }
@@ -108,6 +114,7 @@ package enum Reply: Codable {
 
     case network([NetworkUsage])
     case networkTotals(count: Int, download: Int64, upload: Int64)
+    case networkSample(count: Int, download: Int64, upload: Int64, uptime: TimeInterval)
 
     private static let capacity = 4096
 

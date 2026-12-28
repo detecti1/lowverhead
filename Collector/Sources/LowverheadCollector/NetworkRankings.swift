@@ -31,7 +31,7 @@ final class NetworkRankings {
         return reading
     }
 
-    func totals() throws -> Reply {
+    func totals(includeUptime: Bool) throws -> Reply {
         lock.lock()
         defer { lock.unlock() }
         let current = try sample(after: totalsTime)
@@ -40,6 +40,9 @@ final class NetworkRankings {
         for counter in current.snapshot.values {
             download += counter.download
             upload += counter.upload
+        }
+        if includeUptime {
+            return .networkSample(count: current.snapshot.count, download: download, upload: upload, uptime: current.time)
         }
         return .networkTotals(count: current.snapshot.count, download: download, upload: upload)
     }

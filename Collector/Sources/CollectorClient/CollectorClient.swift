@@ -59,6 +59,15 @@ public struct CollectorClient: Sendable {
         return (count, download, upload)
     }
 
+    /// The uptime belongs to the scan, even when a recent ranking provided the counters.
+    public func networkSample() throws -> (count: Int, download: Int64, upload: Int64, uptime: TimeInterval) {
+        guard case let .networkSample(count, download, upload, uptime) = try call(.networkSample),
+              count >= 0, download >= 0, upload >= 0, uptime.isFinite, uptime >= 0 else {
+            throw CollectorClientError.invalidReply
+        }
+        return (count, download, upload, uptime)
+    }
+
     private final class Pending {
         let ready = DispatchSemaphore(value: 0)
         var result: Result<Reply, CollectorClientError> = .failure(.unavailable)

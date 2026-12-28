@@ -6,7 +6,7 @@ Lowverhead uses a read-only system service to include processes that a normal ac
 
 The service starts on demand. It accepts requests from the installing account and checks the client's application identifier and signing certificate. The app checks the service identity in return. Another compatible build with the same identifier and certificate can access the service, including an older build. Only sign source you trust.
 
-Each ranking returns up to 15 process IDs and the requested values. Network totals include a process count and aggregate byte counts. The service does not return command lines, paths, process names or network addresses. It has no fan control or remote control operations.
+Each ranking returns up to 15 process IDs and the requested values. Network totals include a process count and aggregate byte counts. For transfer rates, the app also requests the system uptime at which the service sampled those counters. The service does not return command lines, paths, process names or network addresses. It has no fan control or remote control operations.
 
 The [installer](manage.sh) manages two system files.
 

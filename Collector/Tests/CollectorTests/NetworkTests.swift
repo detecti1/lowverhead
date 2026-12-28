@@ -8,6 +8,7 @@ final class NetworkTests: XCTestCase {
         try XCTSkipIf(geteuid() == 0)
         let service = Rankings()
         guard case .permissionDenied = service.handle(.networkTotals),
+              case .permissionDenied = service.handle(.networkSample),
               case .permissionDenied = service.handle(.network(token: UUID(), limit: 5)) else { return XCTFail() }
     }
 
@@ -58,6 +59,32 @@ final class NetworkTests: XCTestCase {
         XCTAssertEqual(try api.snapshot()[pid], before)
     }
 
+    func testSharedTotalsKeepTheScanUptimeAcrossTransport() throws {
+        var now = 1.0, scans = 0
+        var bytes: Int64 = 0
+        let source = NetworkRankings(scan: {
+            scans += 1
+            return [1: NetworkCounter(identity: 1, download: bytes, upload: 0)]
+        }, now: { now })
+        func sample() throws -> (Int64, TimeInterval) {
+            let data = try JSONEncoder().encode(source.totals(includeUptime: true))
+            guard case let .networkSample(1, download, 0, uptime) = try JSONDecoder().decode(Reply.self, from: data)
+            else { throw CollectorError.scanFailed }
+            return (download, uptime)
+        }
+        _ = try source.ranking(token: UUID(), limit: 1)
+        now = 1.040
+        let first = try sample()
+        XCTAssertEqual(first.1, 1)
+        XCTAssertEqual(scans, 1)
+        now = 1.065
+        bytes = 65_000
+        let second = try sample()
+        XCTAssertEqual(scans, 2)
+        XCTAssertEqual(second.0 - first.0, 65_000)
+        XCTAssertEqual(second.1 - first.1, 0.065, accuracy: 1e-9)
+    }
+
     func testRankingAndTotalsShareOnlyTheSnapshot() throws {
         var time = 0.0, scans = 0
         var samples: NetworkSnapshot = [
@@ -68,7 +95,7 @@ final class NetworkTests: XCTestCase {
         ]
         let source = NetworkRankings(scan: { scans += 1; return samples }, now: { time })
         let first = UUID(), second = UUID()
-        guard case .networkTotals(4, 160, 200) = try source.totals(),
+        guard case .networkTotals(4, 160, 200) = try source.totals(includeUptime: false),
               case .warmingUp = try source.ranking(token: first, limit: 5) else { return XCTFail() }
         XCTAssertEqual(scans, 1)
 
@@ -82,7 +109,7 @@ final class NetworkTests: XCTestCase {
         samples[4] = nil
         guard case let .network(rows) = try source.ranking(token: first, limit: 5),
               case let .network(short) = try source.ranking(token: second, limit: 1),
-              case .networkTotals(3, 10051, 20052) = try source.totals() else { return XCTFail() }
+              case .networkTotals(3, 10051, 20052) = try source.totals(includeUptime: false) else { return XCTFail() }
         XCTAssertEqual(scans, 3)
         XCTAssertEqual(rows.map(\.pid), [2, 1])
         XCTAssertEqual(rows.map(\.upload), [6, 0])
