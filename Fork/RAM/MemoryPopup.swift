@@ -23,7 +23,7 @@ internal class Popup: PopupWrapper {
     private var summary: MemorySummary?
     private var chart: LineChartView?
     private var activity: NetworkChartView?
-    private var historyPicker: NSPopUpButton?
+    private var historyPicker: NSSegmentedControl?
     private var expanded: Bool { Store.shared.bool(key: "RAM_historyExpanded", defaultValue: false) }
     private var sliderView: NSView?
     private let processesCache = PopupCache<[TopProcess]>()
@@ -120,15 +120,26 @@ internal class Popup: PopupWrapper {
         button.font = .systemFont(ofSize: 12, weight: .medium)
         updateDisclosure(button)
         button.state = expanded ? .on : .off
-        button.frame = NSRect(x: 11, y: 5, width: 112, height: 24)
+        button.frame = NSRect(x: 11, y: 5, width: 92, height: 24)
         row.addSubview(button)
-        let picker = NSPopUpButton(frame: NSRect(x: 120, y: 6, width: frame.width - 128, height: 22))
+
+        // Keep the saved menu IDs independent of the order of the segments.
+        let metrics = [
+            (id: 1, label: localizedString("RAM history usage"), help: localizedString("Memory usage")),
+            (id: 0, label: localizedString("RAM history pressure"), help: localizedString("Memory pressure")),
+            (id: 2, label: localizedString("RAM history swap"), help: localizedString("Swap activity"))
+        ]
+        let picker = NSSegmentedControl(labels: metrics.map(\.label), trackingMode: .selectOne,
+                                        target: self, action: #selector(selectHistory))
         picker.controlSize = .small
-        picker.addItems(withTitles: [localizedString("Memory pressure"), localizedString("Memory usage"), localizedString("Swap activity")])
-        let index = Store.shared.int(key: "RAM_historyMetric", defaultValue: 0)
-        picker.selectItem(at: (0..<picker.numberOfItems).contains(index) ? index : 0)
-        picker.target = self
-        picker.action = #selector(selectHistory)
+        picker.frame = NSRect(x: 106, y: 6, width: frame.width - 116, height: 22)
+        picker.setAccessibilityLabel(button.title)
+        for (index, metric) in metrics.enumerated() {
+            picker.setTag(metric.id, forSegment: index)
+            picker.setToolTip(metric.help, forSegment: index)
+        }
+        let saved = Store.shared.int(key: "RAM_historyMetric", defaultValue: 0)
+        if !picker.selectSegment(withTag: saved) { picker.selectSegment(withTag: 0) }
         row.addSubview(picker)
         historyPicker = picker
         return row
@@ -147,8 +158,8 @@ internal class Popup: PopupWrapper {
         updateHistory()
     }
 
-    @objc private func selectHistory(_ sender: NSPopUpButton) {
-        Store.shared.set(key: "RAM_historyMetric", value: sender.indexOfSelectedItem)
+    @objc private func selectHistory(_ sender: NSSegmentedControl) {
+        Store.shared.set(key: "RAM_historyMetric", value: sender.tag(forSegment: sender.selectedSegment))
         updateHistory()
     }
 
@@ -162,7 +173,8 @@ internal class Popup: PopupWrapper {
         guard expanded, let picker = historyPicker else { return }
         let rect = NSRect(x: 0, y: 0, width: frame.width, height: 90)
         let detail: NSView
-        if picker.indexOfSelectedItem == 2 {
+        let metric = picker.tag(forSegment: picker.selectedSegment)
+        if metric == 2 {
             let view = NetworkChartView(frame: rect, num: lineChartHistory,
                                         outColor: MetricPalette.upload.additional as? NSColor ?? .systemPink,
                                         inColor: MetricPalette.download.additional as? NSColor ?? .systemBlue,
@@ -171,7 +183,7 @@ internal class Popup: PopupWrapper {
             activity = view
             detail = view
         } else {
-            let history = picker.indexOfSelectedItem == 0 ? pressureHistory : chartHistory
+            let history = metric == 0 ? pressureHistory : chartHistory
             let view = LineChartView(frame: rect, color: chartColor, scale: lineChartScale,
                                      fixedScale: lineChartFixedScale, history: history)
             chart = view

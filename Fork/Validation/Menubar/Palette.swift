@@ -251,20 +251,41 @@ private func checkMemoryPopup() throws {
     let height = ram.frame.height
     func header() -> NSView { ram.arrangedSubviews[2] }
     let button = header().subviews.compactMap { $0 as? NSButton }.first!
-    let picker = header().subviews.compactMap { $0 as? NSPopUpButton }.first!
-    precondition(picker.isHidden)
+    func segments() -> NSSegmentedControl {
+        guard let control = header().subviews.compactMap({ $0 as? NSSegmentedControl }).first else {
+            fail("Missing RAM history segments")
+        }
+        return control
+    }
+    let picker = segments()
+    guard picker.isHidden, picker.segmentCount == 3, picker.selectedSegment == 1 else {
+        fail("RAM history should start collapsed with pressure selected")
+    }
     try capturePanels([ram], dark: true, name: "memory-dark")
     button.performClick(nil)
     precondition(!picker.isHidden && ram.frame.height == height + 90)
     try capturePanels([ram], dark: false, name: "memory-light")
-    for index in [1, 2] {
-        picker.selectItem(at: index)
-        picker.sendAction(picker.action, to: picker.target)
-        precondition(ram.frame.height == height + 90)
+    // The old menu stored pressure as 0, usage as 1 and swap as 2.
+    for (index, saved) in [(0, 1), (1, 0), (2, 2)] {
+        let control = segments()
+        control.selectedSegment = index
+        guard control.sendAction(control.action, to: control.target),
+              Store.shared.int(key: "RAM_historyMetric", defaultValue: -1) == saved,
+              ram.frame.height == height + 90 else { fail("Failed to select RAM history segment \(index)") }
+        if index == 2 {
+            guard ram.arrangedSubviews.last is NetworkChartView else { fail("Missing swap activity chart") }
+        } else {
+            let key = index == 0 ? "chartHistory" : "pressureHistory"
+            guard let line = ram.arrangedSubviews.last as? LineChartView,
+                  let history = Mirror(reflecting: line).descendant("history") as? LineChartData,
+                  let expected = Mirror(reflecting: ram).descendant(key) as? LineChartData,
+                  history === expected else { fail("Wrong RAM history for segment \(index)") }
+        }
+        ram.releaseContent()
+        ram.prepareForDisplay()
+        guard !segments().isHidden, segments().selectedSegment == index else { fail("Lost the saved RAM history selection") }
     }
-    ram.releaseContent()
-    ram.prepareForDisplay()
-    precondition(ram.arrangedSubviews.last is NetworkChartView)
+    print("RAM history segments passed single-action switching, chart selection and saved menu IDs")
     ram.releaseContent()
     let pages = Int64(1_000_000_000 / vm_page_size)
     ram.loadCallback(RAM_Usage(total: 256 * gb, used: 244 * gb, free: 12 * gb,

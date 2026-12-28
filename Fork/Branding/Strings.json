@@ -1,4 +1,19 @@
 {
+  "RAM history usage": {
+    "en": "Usage",
+    "zh-Hans": "占用",
+    "zh-Hant": "佔用"
+  },
+  "RAM history pressure": {
+    "en": "Pressure",
+    "zh-Hans": "压力",
+    "zh-Hant": "壓力"
+  },
+  "RAM history swap": {
+    "en": "Swap",
+    "zh-Hans": "交换",
+    "zh-Hant": "交換"
+  },
   "Swap activity": {
     "en": "Swap activity",
     "zh-Hans": "交换活动",
