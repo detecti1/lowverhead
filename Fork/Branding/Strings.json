@@ -1,4 +1,19 @@
 {
+  "Swap activity": {
+    "en": "Swap activity",
+    "zh-Hans": "交换活动",
+    "zh-Hant": "交換活動"
+  },
+  "Swap used / currently allocated": {
+    "en": "Swap used / currently allocated",
+    "zh-Hans": "交换空间已用量 / 当前已分配量",
+    "zh-Hant": "交換空間已用量 / 目前已分配量"
+  },
+  "Swap out ↑ / Swap in ↓": {
+    "en": "Swap out ↑ / Swap in ↓",
+    "zh-Hans": "换出 ↑ / 换入 ↓",
+    "zh-Hant": "換出 ↑ / 換入 ↓"
+  },
   "Independent fork of Stats by Serhiy Mytrovtsiy": {
     "en": "Independent fork of Stats by Serhiy Mytrovtsiy",
     "zh-Hans": "基于 Serhiy Mytrovtsiy 的 Stats 独立维护",

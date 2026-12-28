@@ -10,7 +10,7 @@ func color(_ key: String, _ fallback: SColor) -> NSColor {
 
 private func capturePanels(_ popups: [PopupWrapper], dark: Bool, name: String) throws {
     let width = Constants.Popup.width
-    let frame = NSRect(x: 0, y: 0, width: (width + 12) * 3, height: 423)
+    let frame = NSRect(x: 0, y: 0, width: (width + 12) * CGFloat(popups.count), height: popups.count == 1 ? popups[0].frame.height + 6 : 423)
     let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
     window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
     let view = window.contentView!
@@ -20,7 +20,7 @@ private func capturePanels(_ popups: [PopupWrapper], dark: Bool, name: String) t
         view.addSubview(popup)
         popup.prepareForDisplay()
         popup.resizeToFitContent()
-        popup.setFrameOrigin(NSPoint(x: 6 + CGFloat(i) * (width + 12), y: frame.height - popup.frame.height))
+        popup.setFrameOrigin(NSPoint(x: 6 + CGFloat(i) * (width + 12), y: frame.height - popup.frame.height - (popups.count == 1 ? 6 : 0)))
     }
     let bitmap = bitmap2x(frame.size)
     for _ in 0..<2 {
@@ -30,6 +30,10 @@ private func capturePanels(_ popups: [PopupWrapper], dark: Bool, name: String) t
     }
     try bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: name + ".png"))
     for popup in popups { popup.removeFromSuperview() }
+}
+
+private func samplePressure(_ i: Int) -> Int {
+    36 + Int(6 * sin(Double(i) / 9) + 3 * sin(Double(i) / 3)) + max(0, 40 - abs(i - 115) * 2)
 }
 
 private func panels() -> [PopupWrapper] {
@@ -47,7 +51,7 @@ private func panels() -> [PopupWrapper] {
         ram.loadCallback(RAM_Usage(total: total, used: total * 0.59, free: total * 0.41,
             active: total * 0.35, inactive: gb, wired: total * 0.10, compressed: total * 0.13,
             app: total * 0.36, cache: gb, swap: Swap(total: 0, used: 0, free: 0),
-            pressure: Pressure(level: 1, value: .normal, percentage: 32), swapins: 0, swapouts: 0))
+            pressure: Pressure(level: 1, value: .normal, percentage: samplePressure(i)), swapins: 0, swapouts: 0), uptime: Double(i))
         net.usageCallback(Network_Usage(bandwidth: Bandwidth(upload: Int64(36_000 * (1 + wave * 0.5)), download: Int64(193_000 * (1 - wave * 0.2))),
                                       total: Bandwidth(upload: 30_000_000, download: 150_000_000)))
     }
@@ -58,10 +62,13 @@ private func panels() -> [PopupWrapper] {
 func checkPalette() throws {
     for module in ["CPU", "RAM", "Network"] { Store.shared.set(key: module + "_processes", value: 0) }
     checkCPULoadDefaults()
+    Store.shared.set(key: "RAM_historyExpanded", value: true)
     try capturePanels(panels(), dark: true, name: "panels-dark")
     try capturePanels(panels(), dark: false, name: "panels-light")
+    Store.shared.remove("RAM_historyExpanded")
     try checkClusters()
     try checkOverrides()
+    try checkMemoryPopup()
 }
 
 private func checkCPULoadDefaults() {
@@ -150,4 +157,85 @@ private func checkClusters() throws {
     precondition(!chart.usesClusterColors)
     update(items)
     _ = try capture("fixed-color", items: items, dark: true)
+}
+
+private struct PreviewProcess: Process_p {
+    let pid: Int
+    let name: String
+    let icon: NSImage
+}
+
+private func checkMemoryPopup() throws {
+    let base = SwapSample(input: 1, output: 2, time: 40)
+    let next = SwapSample(input: 5, output: 8, time: 42)
+    precondition(base.rates(since: nil, pageSize: 16384) == nil)
+    precondition(next.rates(since: next, pageSize: 16384) == nil)
+    precondition(SwapSample(input: 0, output: 9, time: 43).rates(since: next, pageSize: 4096) == nil)
+    let rates = next.rates(since: base, pageSize: 16384)
+    precondition(rates?.input == 32768 && rates?.output == 49152)
+    precondition(SwapSample(input: 5, output: 8, time: 45).rates(since: next, pageSize: 4096)?.output == 0)
+
+    Store.shared.set(key: "RAM_processes", value: 4)
+    defer {
+        Store.shared.set(key: "RAM_processes", value: 0)
+        Store.shared.remove("RAM_historyExpanded")
+        Store.shared.remove("RAM_historyMetric")
+    }
+    let ram = StatsRAM.Popup(.RAM)
+    let gb = 1_073_741_824.0
+    for i in 0..<180 {
+        let pressure = samplePressure(i)
+        ram.loadCallback(RAM_Usage(total: 32 * gb, used: 22 * gb, free: 10 * gb,
+            active: 16 * gb, inactive: gb, wired: 4.1 * gb, compressed: 2.7 * gb,
+            app: 15.2 * gb, cache: gb, swap: Swap(total: 4 * gb, used: 2.4 * gb, free: 1.6 * gb),
+            pressure: Pressure(level: 1, value: .normal, percentage: pressure), swapins: 0, swapouts: 0), uptime: Double(i))
+    }
+    func populateRows() {
+        let rows = ram.arrangedSubviews[1].subviews.compactMap { $0 as? ProcessesView }.first!
+        let apps = [("Safari", "Safari", "3.8 GB"), ("Xcode", "dt.Xcode", "2.1 GB"),
+                    ("Mail", "mail", "842 MB"), ("Preview", "Preview", "368 MB")]
+        for (index, (name, id, amount)) in apps.enumerated() {
+            guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple." + id) else { continue }
+            let icon = NSWorkspace.shared.icon(forFile: url.path)
+            rows.set(index, PreviewProcess(pid: -index - 1, name: name, icon: icon), [amount])
+        }
+    }
+    flush()
+    ram.prepareForDisplay()
+    populateRows()
+    let height = ram.frame.height
+    func header() -> NSView { ram.arrangedSubviews[2] }
+    let button = header().subviews.compactMap { $0 as? NSButton }.first!
+    let picker = header().subviews.compactMap { $0 as? NSPopUpButton }.first!
+    precondition(picker.isHidden)
+    try capturePanels([ram], dark: true, name: "memory-dark")
+    button.performClick(nil)
+    precondition(!picker.isHidden && ram.frame.height == height + 90)
+    try capturePanels([ram], dark: false, name: "memory-light")
+    for index in [1, 2] {
+        picker.selectItem(at: index)
+        picker.sendAction(picker.action, to: picker.target)
+        precondition(ram.frame.height == height + 90)
+    }
+    ram.releaseContent()
+    ram.prepareForDisplay()
+    precondition(ram.arrangedSubviews.last is NetworkChartView)
+    ram.releaseContent()
+    let pages = Int64(1_000_000_000 / vm_page_size)
+    ram.loadCallback(RAM_Usage(total: 256 * gb, used: 244 * gb, free: 12 * gb,
+        active: 190 * gb, inactive: gb, wired: 22 * gb, compressed: 24 * gb,
+        app: 198 * gb, cache: gb, swap: Swap(total: 128 * gb, used: 123.4 * gb, free: 4.6 * gb),
+        pressure: Pressure(level: 4, value: .critical, percentage: 100), swapins: pages * 3, swapouts: pages * 2),
+        uptime: 180)
+    flush()
+    ram.prepareForDisplay()
+    populateRows()
+    try capturePanels([ram], dark: true, name: "memory-critical")
+    Store.shared.set(key: "RAM_processes", value: 0)
+    ram.numberOfProcessesUpdated()
+    flush()
+    precondition(ram.arrangedSubviews.last is NetworkChartView && ram.frame.height < height)
+    header().subviews.compactMap { $0 as? NSButton }.first!.performClick(nil)
+    precondition(ram.arrangedSubviews.count == 3)
+    ram.releaseContent()
 }

@@ -24,6 +24,7 @@ public class ProcessesView: NSStackView {
         self.list.count
     }
     
+    private let iconSize: CGFloat
     private let values: [ProcessHeader]
     private let showPID: Bool
     private let showChart: Bool
@@ -31,7 +32,8 @@ public class ProcessesView: NSStackView {
     private var header: ProcessView? = nil
     private var windowObserver: NSObjectProtocol? = nil
     
-    public init(frame: NSRect = .zero, values: [ProcessHeader], n: Int = 0, showPID: Bool = false, showChart: Bool = false) {
+    public init(frame: NSRect = .zero, values: [ProcessHeader], n: Int = 0, showPID: Bool = false, showChart: Bool = false, iconSize: CGFloat = 12) {
+        self.iconSize = iconSize
         self.values = values
         self.showPID = showPID
         self.showChart = showChart
@@ -82,7 +84,7 @@ public class ProcessesView: NSStackView {
     private func makeRow(header: Bool = false, alternate: Bool = false) -> ProcessView {
         let detailed = self.showPID || self.showChart
         let size = CGSize(width: self.frame.width > 0 ? self.frame.width : 264, height: detailed ? (header ? 24 : 28) : ProcessView.height)
-        return ProcessView(size: size, values: self.values, showPID: self.showPID, showChart: self.showChart, header: header, alternate: detailed && alternate)
+        return ProcessView(size: size, values: self.values, showPID: self.showPID, showChart: self.showChart, header: header, alternate: detailed && alternate, iconSize: self.iconSize)
     }
     
     public func showRankingStatus(_ module: ModuleType) {
@@ -148,7 +150,7 @@ public class ProcessView: NSStackView {
         self.init(size: size, values: Array(repeating: ("", nil), count: n), showPID: showPID, showChart: showChart, header: false, alternate: false)
     }
     
-    fileprivate init(size: CGSize, values: [ProcessHeader], showPID: Bool, showChart: Bool, header: Bool, alternate: Bool) {
+    fileprivate init(size: CGSize, values: [ProcessHeader], showPID: Bool, showChart: Bool, header: Bool, alternate: Bool, iconSize: CGFloat = 12) {
         self.header = header
         self.alternate = alternate
         self.detailed = showPID || showChart
@@ -170,7 +172,7 @@ public class ProcessView: NSStackView {
         self.heightAnchor.constraint(equalToConstant: size.height).isActive = true
         
         let imageBox = NSView()
-        let iconSize: CGFloat = self.detailed ? 18 : 12
+        let iconSize: CGFloat = self.detailed ? 18 : iconSize
         self.imageView.translatesAutoresizingMaskIntoConstraints = false
         self.imageView.imageScaling = .scaleProportionallyDown
         self.killView.bezelStyle = .regularSquare
