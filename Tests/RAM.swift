@@ -14,45 +14,43 @@ import RAM
 
 class RAM: XCTestCase {
     func testProcessReader_parseProcess() throws {
-        // A live PID lets NSRunningApplication replace the fixture name with a host app's name.
-        let pid = Int(Int32.max)
-        var process = ProcessReader.parseProcess("\(pid)  lldb-rpc-server  611M")
-        XCTAssertEqual(process.pid, pid)
+        var process = ProcessReader.parseProcess("3127  lldb-rpc-server  611M")
+        XCTAssertEqual(process.pid, 3127)
         XCTAssertEqual(process.name, "lldb-rpc-server")
         XCTAssertEqual(process.usage, 611 * Double(1024 * 1024))
         
-        process = ProcessReader.parseProcess("\(pid)   WindowServer     210M")
-        XCTAssertEqual(process.pid, pid)
+        process = ProcessReader.parseProcess("257   WindowServer     210M")
+        XCTAssertEqual(process.pid, 257)
         XCTAssertEqual(process.name, "WindowServer")
         XCTAssertEqual(process.usage, 210 * Double(1024 * 1024))
         
-        process = ProcessReader.parseProcess("\(pid)  phpstorm         1819M")
-        XCTAssertEqual(process.pid, pid)
+        process = ProcessReader.parseProcess("7752  phpstorm         1819M")
+        XCTAssertEqual(process.pid, 7752)
         XCTAssertEqual(process.name, "phpstorm")
         XCTAssertEqual(process.usage, 1819 * Double(1024 * 1024))
         
-        process = ProcessReader.parseProcess("\(pid)   NotificationCent 62M")
-        XCTAssertEqual(process.pid, pid)
+        process = ProcessReader.parseProcess("359   NotificationCent 62M")
+        XCTAssertEqual(process.pid, 359)
         XCTAssertEqual(process.name, "NotificationCent")
         XCTAssertEqual(process.usage, 62 * Double(1024 * 1024))
         
-        process = ProcessReader.parseProcess("\(pid)    SafariCloudHisto 1608K")
-        XCTAssertEqual(process.pid, pid)
+        process = ProcessReader.parseProcess("623    SafariCloudHisto 1608K")
+        XCTAssertEqual(process.pid, 623)
         XCTAssertEqual(process.name, "SafariCloudHisto")
         XCTAssertEqual(process.usage, 1608 * Double(1024))
         
-        process = ProcessReader.parseProcess("\(pid)    WindowServer     1442M+ ")
-        XCTAssertEqual(process.pid, pid)
+        process = ProcessReader.parseProcess("174    WindowServer     1442M+ ")
+        XCTAssertEqual(process.pid, 174)
         XCTAssertEqual(process.name, "WindowServer")
         XCTAssertEqual(process.usage, 1442 * Double(1024 * 1024))
         
-        process = ProcessReader.parseProcess("\(pid)    Finder           488M+ ")
-        XCTAssertEqual(process.pid, pid)
+        process = ProcessReader.parseProcess("329    Finder           488M+ ")
+        XCTAssertEqual(process.pid, 329)
         XCTAssertEqual(process.name, "Finder")
         XCTAssertEqual(process.usage, 488 * Double(1024 * 1024))
         
-        process = ProcessReader.parseProcess("\(pid)* AutoCAD LT 2023  11G  ")
-        XCTAssertEqual(process.pid, pid)
+        process = ProcessReader.parseProcess("7163* AutoCAD LT 2023  11G  ")
+        XCTAssertEqual(process.pid, 7163)
         XCTAssertEqual(process.name, "AutoCAD LT 2023")
         XCTAssertEqual(process.usage, 11 * Double(1024 * 1024 * 1024))
     }

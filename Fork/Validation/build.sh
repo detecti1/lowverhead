@@ -15,6 +15,11 @@ echo "Output: $out"
 mkdir "$out/source"
 git archive "$revision" | tar -x -C "$out/source"
 cd "$out/source"
+if [[ ${2:-release} == test && -f Fork/Integration/ProcessRankings.swift && -f Tests/RAM.swift ]]; then
+  # The upstream RAM test file only covers top parsing. Keep the Xcode file reference.
+  echo "Excluding Tests/RAM.swift (legacy top parser) from the Lowverhead test build"
+  : > Tests/RAM.swift
+fi
 xcodebuild -project Stats.xcodeproj -scheme Stats -configuration Release \
   -destination 'platform=macOS,arch=arm64' -derivedDataPath "$out/DerivedData" \
   CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= \

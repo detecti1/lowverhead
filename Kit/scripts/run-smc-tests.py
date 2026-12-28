@@ -67,7 +67,7 @@ def helper_source():
             "final class TestSMCHelper: HelperClientFixture {\n" + methods + "\n}\n")
 
 
-def run(analyze=False):
+def run(analyze=False, read_only=False):
     sdk = subprocess.check_output(["xcrun", "--sdk", "macosx", "--show-sdk-path"], text=True).strip()
     platform = Path(subprocess.check_output(
         ["xcrun", "--sdk", "macosx", "--show-sdk-platform-path"], text=True).strip())
@@ -86,14 +86,25 @@ def run(analyze=False):
     source = source.replace("#if arch(arm64)", "#if TEST_ARM64")
     if re.search(r"\b(?:" + "|".join(BOUNDARIES) + r")\s*\(", source):
         raise RuntimeError("An unmocked OS call remains")
-    tests = (TESTS / "SMC.swift").read_text()
-    names = re.findall(r"^    func (test\w+)\(\)", tests, re.MULTILINE)
-    if not names or len(names) != len(set(names)):
-        raise RuntimeError("Missing or duplicate tests")
     with tempfile.TemporaryDirectory(prefix="stats-smc-tests-") as directory:
         build = Path(directory)
         (build / "SMCUnderTest.swift").write_text(source)
-        (build / "HelperUnderTest.swift").write_text(helper_source())
+        test_file = TESTS / "SMC.swift"
+        helper_files = []
+        if read_only:
+            # Discover and compile exactly the same subset, without extracting the fan helper.
+            result = subprocess.run(["unifdef", "-DLOWVERHEAD_READ_ONLY", test_file],
+                                    stdout=subprocess.PIPE, text=True)
+            if result.returncode != 1:  # unifdef returns 1 when it removes guarded blocks.
+                raise RuntimeError("Review Lowverhead read-only SMC test boundaries")
+            test_file = build / "SMC.swift"
+            test_file.write_text(result.stdout)
+        else:
+            (build / "HelperUnderTest.swift").write_text(helper_source())
+            helper_files = [str(build / "HelperUnderTest.swift"), str(ROOT / "SMC/Helper/protocol.swift")]
+        names = re.findall(r"^    func (test\w+)\(\)", test_file.read_text(), re.MULTILINE)
+        if not names or len(names) != len(set(names)):
+            raise RuntimeError("Missing or duplicate tests")
         env = dict(os.environ, SWIFT_MODULECACHE_PATH=str(build / "cache"))
         for branch in ("intel", "arm64"):
             selected = [n for n in names if not n.startswith(
@@ -114,9 +125,8 @@ def run(analyze=False):
                        "-Xlinker", "-rpath", "-Xlinker", str(private_frameworks)]
             if branch == "arm64":
                 command += ["-D", "TEST_ARM64"]
-            command += [str(build / "SMCUnderTest.swift"), str(build / "HelperUnderTest.swift"),
-                        str(ROOT / "SMC/Helper/protocol.swift"),
-                        str(TESTS / "SMC.swift"), str(build / "main.swift"),
+            command += [str(build / "SMCUnderTest.swift"), *helper_files,
+                        str(test_file), str(build / "main.swift"),
                         "-o", str(executable)]
             if analyze:
                 test_file = str(TESTS / "SMC.swift")
@@ -131,5 +141,7 @@ def run(analyze=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--analyze", action="store_true", help="Run SwiftLint on the standalone tests")
-    run(analyze=parser.parse_args().analyze)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--analyze", action="store_true", help="Run SwiftLint on the standalone tests")
+    mode.add_argument("--read-only", action="store_true", help="Test Lowverhead sensor reads without fan control or SMCHelper")
+    run(**vars(parser.parse_args()))

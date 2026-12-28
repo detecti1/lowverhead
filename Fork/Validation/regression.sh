@@ -85,7 +85,7 @@ if (( !failure )); then cd "$out/source"; fi
 step i18n python3 Kit/scripts/i18n.py
 step branding python3 Fork/Build/branding.py
 step application_samples python3 -B Fork/Validation/Application/test_samples.py -v
-step smc make test-smc
+step smc python3 Kit/scripts/run-smc-tests.py --read-only
 step collector swift test --package-path Collector -c release
 step xctest_and_preview xctest_and_preview
 step menubar Fork/Validation/Menubar/run.sh "$out"/tmp/lowverhead-build.*

@@ -27,7 +27,7 @@ jobs:
           test -s ".github/releases/$GITHUB_REF_NAME.md"
           python3 Kit/scripts/i18n.py
           python3 Fork/Build/branding.py
-          make test-smc
+          python3 Kit/scripts/run-smc-tests.py --read-only
           swift test --package-path Collector -c release
           Fork/Validation/build.sh HEAD test
           Fork/Build/compile.sh "$RUNNER_TEMP"

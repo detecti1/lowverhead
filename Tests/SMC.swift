@@ -128,7 +128,9 @@ final class SMCTests: XCTestCase {
     override func setUp() {
         super.setUp()
         FakeSMC.current = FakeSMC()
+        #if !LOWVERHEAD_READ_ONLY
         FakeHelperEnvironment.current = FakeHelperEnvironment()
+        #endif
         self.smc = SMC()
     }
     override func tearDown() {
@@ -140,6 +142,7 @@ final class SMCTests: XCTestCase {
         self.fake.put("F0Md", [mode])
         self.fake.put("F0Tg", type, type == "flt " ? Float(1000).bytes : [0x0f, 0xa0])
     }
+    #if !LOWVERHEAD_READ_ONLY
     func assertMask(_ initial: UInt16, id: Int, mode: FanMode,
                     file: StaticString = #filePath, line: UInt = #line) {
         self.fake.put("FS! ", "ui16", [UInt8(initial >> 8), UInt8(initial & 255)])
@@ -154,6 +157,7 @@ final class SMCTests: XCTestCase {
         XCTAssertEqual(self.fake.writes, actual == initial ? [] : ["FS! "], file: file, line: line)
     }
     
+    #endif
     func testConnectionOpensAndReleasesObjects() {
         XCTAssertEqual(self.fake.opened, 1)
         XCTAssertEqual(self.fake.releases, [1, 2])
@@ -332,6 +336,7 @@ final class SMCTests: XCTestCase {
         }
         XCTAssertTrue(self.fake.calls.isEmpty)
     }
+    #if !LOWVERHEAD_READ_ONLY
     func testInvalidFanIDsNeverReachDriver() {
         for id in [Int.min, -1, 10, Int.max] {
             for mode in [FanMode.automatic, .forced, .auto3] { self.smc.setFanMode(id, mode: mode) }
@@ -368,6 +373,7 @@ final class SMCTests: XCTestCase {
         XCTAssertEqual(self.smc.write("TEST", 100), kIOReturnError)
         XCTAssertTrue(self.fake.writes.isEmpty)
     }
+    #endif
     func testEnumerationUsesExactlyTheKeyCount() {
         self.fake.keys = ["AAAA", "BBBB", "CCCC"]
         self.fake.put("#KEY", "ui32", [0, 0, 0, 3])
@@ -390,6 +396,7 @@ final class SMCTests: XCTestCase {
         XCTAssertTrue(self.smc.getAllKeys().isEmpty)
         XCTAssertFalse(self.fake.calls.contains { $0.hasPrefix("index:") })
     }
+    #if !LOWVERHEAD_READ_ONLY
     func testUnsupportedFanTargetIsNotWritten() {
         self.fan("ui16")
         self.smc.setFanSpeed(0, speed: 2000)
@@ -427,6 +434,7 @@ final class SMCTests: XCTestCase {
         XCTAssertEqual(self.fake.entries["F0Tg"]!.bytes, Float(6000).bytes)
         XCTAssertEqual(self.fake.writes, ["F0Tg"])
     }
+    #endif
     func testAutomaticModeClassification() {
         XCTAssertTrue(FanMode.automatic.isAutomatic)
         XCTAssertTrue(FanMode.auto3.isAutomatic)
@@ -446,6 +454,7 @@ final class SMCTests: XCTestCase {
         XCTAssertEqual(self.smc.fanModeKey(0), "F0Md")
         XCTAssertEqual(self.smc.fanModeKey(1), "F1Md")
     }
+    #if !LOWVERHEAD_READ_ONLY
     func testARMDirectUnlockDoesNotTouchFtstOrSleep() {
         self.fan(mode: 0)
         self.smc.setFanMode(0, mode: .forced)
@@ -592,7 +601,9 @@ final class SMCTests: XCTestCase {
         XCTAssertTrue(self.smc.resetFanControl())
         XCTAssertEqual(self.fake.writes, ["F1md"])
     }
+    #endif
     #else
+    #if !LOWVERHEAD_READ_ONLY
     func testIntelAllTwoFanMaskTransitions() {
         for mask in UInt16(0)...3 {
             for id in 0...1 {
@@ -644,6 +655,7 @@ final class SMCTests: XCTestCase {
         XCTAssertEqual(self.fake.writes, ["F0Tg"])
         XCTAssertTrue(self.fake.sleeps.isEmpty)
     }
+    #endif
     func testIntelModeKeyUsesUppercaseWithoutProbe() {
         XCTAssertEqual(self.smc.fanModeKey(0), "F0Md")
         XCTAssertEqual(self.smc.fanModeKey(9), "F9Md")
@@ -652,6 +664,7 @@ final class SMCTests: XCTestCase {
     #endif
 }
 
+#if !LOWVERHEAD_READ_ONLY
 // Fixtures for the actual helper lifecycle declarations compiled by the runner.
 // These never open XPC connections, unregister services, or install helpers.
 final class FakeHelperEnvironment {
@@ -1046,3 +1059,4 @@ extension SMCTests {
         XCTAssertEqual(self.helperEnv.events, ["unregister"])
     }
 }
+#endif
