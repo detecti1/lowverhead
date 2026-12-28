@@ -147,8 +147,17 @@ internal class Popup: PopupWrapper {
 
     private func updateDisclosure(_ button: NSButton) {
         let symbol = expanded ? "chevron.down" : "chevron.right"
-        button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+        let chevron = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(pointSize: 10, weight: .semibold))
+        // NSButton offsets its title by the image width. Center both glyphs in the same slot.
+        let image = NSImage(size: NSSize(width: 12, height: 12), flipped: false) { rect in
+            guard let chevron else { return false }
+            let origin = NSPoint(x: rect.midX - chevron.size.width / 2, y: rect.midY - chevron.size.height / 2)
+            chevron.draw(in: NSRect(origin: origin, size: chevron.size))
+            return true
+        }
+        image.isTemplate = true
+        button.image = image
         button.setAccessibilityExpanded(expanded)
     }
 

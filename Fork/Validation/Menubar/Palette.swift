@@ -262,9 +262,15 @@ private func checkMemoryPopup() throws {
         fail("RAM history should start collapsed with pressure selected")
     }
     try capturePanels([ram], dark: true, name: "memory-dark")
+    guard let collapsedTitle = button.cell?.titleRect(forBounds: button.bounds) else {
+        fail("Missing RAM history title")
+    }
     button.performClick(nil)
     precondition(!picker.isHidden && ram.frame.height == height + 90)
     try capturePanels([ram], dark: false, name: "memory-light")
+    guard button.cell?.titleRect(forBounds: button.bounds) == collapsedTitle else {
+        fail("RAM history title moved when expanding")
+    }
     // The old menu stored pressure as 0, usage as 1 and swap as 2.
     for (index, saved) in [(0, 1), (1, 0), (2, 2)] {
         let control = segments()
