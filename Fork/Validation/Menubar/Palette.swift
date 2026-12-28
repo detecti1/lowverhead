@@ -293,7 +293,10 @@ func checkMemoryReplay() {
           Bundle.main.bundleIdentifier?.hasPrefix("local.lowverhead.preview.") == true,
           Bundle.main.object(forInfoDictionaryKey: "TeamId") is String else { fail("Expected an isolated preview bundle") }
     Store.shared.set(key: "RAM_state", value: true)
+    Store.shared.set(key: "RAM_widget", value: widget_t.lineChart.rawValue)
     Store.shared.set(key: "RAM_processes", value: 0)
+    Store.shared.set(key: "RAM_notifications_total_state", value: true)
+    Store.shared.set(key: "RAM_notifications_total_value", value: 65)
     let gb = 1_073_741_824.0
     func sample(_ pages: Int64) -> RAM_Usage {
         RAM_Usage(total: 32 * gb, used: 22 * gb, free: 10 * gb,
@@ -305,26 +308,50 @@ func checkMemoryReplay() {
     let module = StatsRAM.RAM()
     let fields = Mirror(reflecting: module)
     guard let reader = fields.descendant("usageReader") as? StatsRAM.UsageReader,
+          let preview = fields.descendant("previewView") as? StatsRAM.Preview,
+          let notifications = fields.descendant("notificationsView") as? NotificationsWrapper,
           let popup = fields.descendant("popupView") as? StatsRAM.Popup else { fail("Missing RAM module") }
+    let previewCharts = ["loadHistory", "pressureHistory", "swapHistory"].compactMap {
+        Mirror(reflecting: preview).descendant($0) as? LineChartData
+    }
+    func overThreshold() -> Int? {
+        let counts = Mirror(reflecting: notifications).superclassMirror?.descendant("streak") as? [String: Int]
+        return counts?["Stats_RAM_totalUsage"]
+    }
     let state = Mirror(reflecting: popup)
-    guard let cache = state.descendant("loadCache") as? PopupCache<RAM_Usage>,
+    guard let widget = module.menuBar.widgets.first(where: { $0.isActive })?.item as? LineChart,
+          let line = Mirror(reflecting: widget).descendant("chart", "history") as? LineChartData,
+          let cache = state.descendant("loadCache") as? PopupCache<RAM_Usage>,
           let usage = state.descendant("chartHistory") as? LineChartData,
           let pressure = state.descendant("pressureHistory") as? LineChartData,
           let input = state.descendant("activityHistory", "input") as? LineChartData,
           let output = state.descendant("activityHistory", "output") as? LineChartData else { fail("Missing RAM history") }
     func points(_ data: LineChartData) -> [Double] { data.snapshot().compactMap { $0?.value } }
     flush()
-    guard cache.value?.swapins == 1, points(usage).isEmpty, points(pressure).isEmpty else {
+    let restored = Mirror(reflecting: preview).descendant("latestLoad") as? RAM_Usage
+    guard cache.value?.swapins == 1, restored?.swapins == 1, points(line).isEmpty,
+          points(usage).isEmpty, points(pressure).isEmpty else {
         fail("The saved RAM snapshot should only populate the summary")
+    }
+    guard previewCharts.count == 3, previewCharts.allSatisfy({ points($0).isEmpty }), overThreshold() == 0 else {
+        fail("Restored RAM entered preview history or notifications: \(previewCharts.map { points($0).count }), streak \(String(describing: overThreshold()))")
     }
     reader.callback(sample(4001))
     flush()
     guard points(usage).count == 1, points(pressure).count == 1, points(input).isEmpty, points(output).isEmpty else {
         fail("The first live RAM sample must establish a fresh swap baseline")
     }
+    guard previewCharts.allSatisfy({ points($0).count == 1 }), points(line).count == 1, overThreshold() == 1 else {
+        fail("Only the first live RAM sample should count towards a notification")
+    }
+    // End the streak without asking the OS to deliver a real notification.
+    var below = sample(4001)
+    below.used = 16 * gb
+    below.free = 16 * gb
     popup.prepareForDisplay()
-    reader.callback(sample(4001))
+    reader.callback(below)
     flush()
+    guard overThreshold() == 0 else { fail("RAM threshold streak did not reset") }
     guard points(input) == [0], points(output) == [0] else { fail("Lost a valid zero swap rate") }
     popup.releaseContent()
     reader.callback(sample(4002))
@@ -336,5 +363,5 @@ func checkMemoryReplay() {
     }
     popup.releaseContent()
     withExtendedLifetime(module) {} // The reader callback captures its module weakly.
-    print("RAM snapshot replay, first live sample, zero swap and hidden history passed")
+    print("RAM replay, preview history, notification streak, zero swap and hidden history passed")
 }

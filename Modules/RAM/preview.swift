@@ -325,10 +325,12 @@ internal class Preview: PreviewWrapper {
         self.initializedProcesses = true
     }
     
-    public func loadCallback(_ value: RAM_Usage) {
+    public func loadCallback(_ value: RAM_Usage, cached: Bool = false) {
         let date = Date()
         DispatchQueue.main.async(execute: {
             self.latestLoad = value
+            defer { if self.contentLoaded { self.renderLoad(value) } }
+            guard !cached else { return }
             self.loadHistory.append(DoubleValue(value.usage, at: date))
             self.loadLineChart?.historyUpdated()
             if let percentage = value.pressure.percentage {
@@ -338,8 +340,6 @@ internal class Preview: PreviewWrapper {
             self.swapHistory.append(DoubleValue(value.swap.used, at: date))
             self.swapLineChart?.historyUpdated()
             self.historyControl?.updateHistory()
-            guard self.contentLoaded else { return }
-            self.renderLoad(value)
         })
     }
     

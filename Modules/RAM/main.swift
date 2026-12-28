@@ -162,10 +162,11 @@ public class RAM: Module {
         guard let value = raw, self.enabled else { return }
         
         // Reader replays its saved value synchronously, before the assignment in init.
-        self.popupView.loadCallback(value, cached: self.usageReader == nil)
+        let cached = self.usageReader == nil
+        self.popupView.loadCallback(value, cached: cached)
         self.portalView.callback(value)
-        self.notificationsView.loadCallback(value)
-        self.previewView.loadCallback(value)
+        if !cached { self.notificationsView.loadCallback(value) }
+        self.previewView.loadCallback(value, cached: cached)
         self.summaryCallback(value.usage)
         
         let total: Double = value.total == 0 ? 1 : value.total
@@ -175,7 +176,7 @@ public class RAM: Module {
                 widget.setValue(value.usage)
                 widget.setPressure(value.pressure.value)
             case let widget as LineChart:
-                widget.setValue(value.usage)
+                if !cached { widget.setValue(value.usage) }
                 widget.setPressure(value.pressure.value)
             case let widget as BarChart:
                 if self.splitValueState {
