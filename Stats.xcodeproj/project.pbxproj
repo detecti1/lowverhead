@@ -13,6 +13,7 @@
 		10BEEFF00000000000000011 /* Bars.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEEFF00000000000000021 /* Bars.swift */; };
 		10BEEFF00000000000000012 /* MemoryPie.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEEFF00000000000000022 /* MemoryPie.swift */; };
 		10BEEFF00000000000000013 /* MenuText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEEFF00000000000000023 /* MenuText.swift */; };
+		10BEEFF00000000000000015 /* MenuDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEEFF00000000000000025 /* MenuDisplay.swift */; };
 		10BEADB0000000000000000C /* BluetoothSnapshots.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEADB00000000000000002 /* BluetoothSnapshots.swift */; };
 		10BEADE0000000000000000C /* EnergyModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEADE00000000000000002 /* EnergyModel.swift */; };
 		10BEADFA000000000000000B /* Preferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEADFA0000000000000001 /* Preferences.swift */; };
@@ -556,6 +557,7 @@
 		10BEEFF00000000000000021 /* Bars.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Bars.swift; path = Fork/Menubar/Bars.swift; sourceTree = SOURCE_ROOT; };
 		10BEEFF00000000000000022 /* MemoryPie.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MemoryPie.swift; path = Fork/Menubar/MemoryPie.swift; sourceTree = SOURCE_ROOT; };
 		10BEEFF00000000000000023 /* MenuText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MenuText.swift; path = Fork/Menubar/MenuText.swift; sourceTree = SOURCE_ROOT; };
+		10BEEFF00000000000000025 /* MenuDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MenuDisplay.swift; path = Fork/Menubar/MenuDisplay.swift; sourceTree = SOURCE_ROOT; };
 		10BEADB00000000000000002 /* BluetoothSnapshots.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BluetoothSnapshots.swift; path = Fork/Integration/BluetoothSnapshots.swift; sourceTree = SOURCE_ROOT; };
 		10BEADE00000000000000002 /* EnergyModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = EnergyModel.swift; path = Fork/Energy/EnergyModel.swift; sourceTree = SOURCE_ROOT; };
 		10BEADFA0000000000000001 /* Preferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Preferences.swift; path = Fork/Integration/Preferences.swift; sourceTree = SOURCE_ROOT; };
@@ -988,6 +990,7 @@
 				10BEEFF00000000000000021 /* Bars.swift */,
 				10BEEFF00000000000000022 /* MemoryPie.swift */,
 				10BEEFF00000000000000023 /* MenuText.swift */,
+				10BEEFF00000000000000025 /* MenuDisplay.swift */,
 				10BEADB00000000000000002 /* BluetoothSnapshots.swift */,
 				10BEADE00000000000000002 /* EnergyModel.swift */,
 			);
@@ -2337,6 +2340,7 @@
 				10BEEFF00000000000000011 /* Bars.swift in Sources */,
 				10BEEFF00000000000000012 /* MemoryPie.swift in Sources */,
 				10BEEFF00000000000000013 /* MenuText.swift in Sources */,
+				10BEEFF00000000000000015 /* MenuDisplay.swift in Sources */,
 				10BEADE0000000000000000C /* EnergyModel.swift in Sources */,
 				10BEADFA000000000000000B /* Preferences.swift in Sources */,
 				10BEADE0000000000000000B /* ProcessRankings.swift in Sources */,
