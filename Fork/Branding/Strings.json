@@ -1,4 +1,79 @@
 {
+  "CPU core distribution": {
+    "en": "Cores",
+    "zh-Hans": "核心分布",
+    "zh-Hant": "核心分佈"
+  },
+  "CPU usage column": {
+    "en": "Usage",
+    "zh-Hans": "使用率",
+    "zh-Hant": "使用率"
+  },
+  "CPU efficiency group": {
+    "en": "E-core",
+    "zh-Hans": "能效核",
+    "zh-Hant": "能效核"
+  },
+  "CPU performance group": {
+    "en": "P-core",
+    "zh-Hans": "性能核",
+    "zh-Hant": "效能核"
+  },
+  "CPU super group": {
+    "en": "Super",
+    "zh-Hans": "超级核",
+    "zh-Hant": "超級核"
+  },
+  "CPU all group": {
+    "en": "All",
+    "zh-Hans": "全部",
+    "zh-Hant": "全部"
+  },
+  "CPU process scale": {
+    "en": "1 core = 100%",
+    "zh-Hans": "单核 = 100%",
+    "zh-Hant": "單核 = 100%"
+  },
+  "CPU process scale hint": {
+    "en": "A process can use multiple cores and exceed 100%.",
+    "zh-Hans": "进程可以同时使用多个核心，用量可超过 100%。",
+    "zh-Hant": "程序可同時使用多個核心，用量可超過 100%。"
+  },
+  "CPU load mean": {
+    "en": "Load avg",
+    "zh-Hans": "平均负载",
+    "zh-Hant": "平均負載"
+  },
+  "CPU minutes": {
+    "en": "%0m",
+    "zh-Hans": "%0 分",
+    "zh-Hant": "%0 分"
+  },
+  "CPU history total": {
+    "en": "Total",
+    "zh-Hans": "总计",
+    "zh-Hant": "總計"
+  },
+  "CPU history idle": {
+    "en": "Idle",
+    "zh-Hans": "空闲",
+    "zh-Hant": "閒置"
+  },
+  "CPU history now": {
+    "en": "Now",
+    "zh-Hans": "现在",
+    "zh-Hant": "現在"
+  },
+  "CPU history ago": {
+    "en": "%0 ago",
+    "zh-Hans": "%0前",
+    "zh-Hant": "%0前"
+  },
+  "CPU uptime": {
+    "en": "Up %0",
+    "zh-Hans": "已开机 %0",
+    "zh-Hant": "已開機 %0"
+  },
   "RAM history usage": {
     "en": "Usage",
     "zh-Hans": "占用",

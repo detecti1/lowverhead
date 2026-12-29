@@ -42,12 +42,10 @@ private func panels() -> [PopupWrapper] {
     let ram = StatsRAM.Popup(.RAM)
     let net = StatsNet.Popup(.network)
     let gb = 1_073_741_824.0
-    let cores = SystemKit.shared.device.info.cpu?.cores ?? []
+    cpuHistory(cpu)
+    cpu.frequencyCallback(CPU_Frequency(value: 2453, eCore: 1200, pCore: 1375, sCore: 4608))
     for i in 0..<180 {
         let wave = sin(Double(i - 179) / 5)
-        let usage = 0.56 + wave * 0.09
-        cpu.loadCallback(CPU_Load(totalUsage: usage, usagePerCore: cores.map { $0.type == .super ? 0.32 : 0.68 },
-                                  usageECores: 0.24, usagePCores: 0.68, usageSCores: 0.32, systemLoad: 0.16, userLoad: usage - 0.16, idleLoad: 1 - usage))
         let total = 32 * gb
         ram.loadCallback(RAM_Usage(total: total, used: total * 0.59, free: total * 0.41,
             active: total * 0.35, inactive: gb, wired: total * 0.10, compressed: total * 0.13,
@@ -75,6 +73,7 @@ func checkPalette() throws {
     checkProcessRows()
     try checkMemoryPopup()
     try checkNetworkPopup()
+    try checkCPUPopup()
 }
 
 private func checkCPULoadDefaults() {

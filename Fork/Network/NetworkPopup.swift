@@ -23,7 +23,7 @@ internal final class Popup: PopupWrapper {
     private var dashboard: TrafficHeader?
     private var chart: NetworkChartView?
     private var totals: TrafficTotals?
-    private var ranking: TrafficRanking?
+    private var ranking: ProcessRanking?
     private var interface: InterfaceSection?
     private var connectivity: ConnectivitySection?
     var locationPermissionAction: (() -> Void)?
@@ -101,7 +101,10 @@ internal final class Popup: PopupWrapper {
         chart.setSpeedUnit(speedUnit)
         chart.heightAnchor.constraint(equalToConstant: 96).isActive = true
         let totals = TrafficTotals(target: self, action: #selector(resetTotalNetworkUsage))
-        let ranking = TrafficRanking(upload: uploadText, download: downloadText)
+        let ranking = ProcessRanking(columns: [
+            .init("↑ " + localizedString("Uploading"), color: uploadText),
+            .init("↓ " + localizedString("Downloading"), color: downloadText)
+        ])
         let interface = InterfaceSection(target: self, toggle: #selector(toggleInterfaceDetails),
                                          permission: #selector(requestLocationPermission))
         self.dashboard = dashboard
@@ -208,7 +211,12 @@ internal final class Popup: PopupWrapper {
         if let sampledAt = recentProcesses.first?.time, !(0..<3).contains(Date().timeIntervalSince(sampledAt)) {
             self.recentProcesses = []
         }
-        if ranking.update(recentProcesses, limit: numberOfProcesses, base: base, unit: speedUnit) {
+        let base = self.base, unit = speedUnit
+        let resized = ranking.update(recentProcesses, limit: numberOfProcesses, message: RankingService.resultMessage(.network)) { row in
+            [Units(bytes: Int64(row.upload)).getReadableSpeed(base: base, unit: unit),
+             Units(bytes: Int64(row.download)).getReadableSpeed(base: base, unit: unit)]
+        }
+        if resized {
             resizeToFitContent()
         }
     }
@@ -308,7 +316,7 @@ internal final class Popup: PopupWrapper {
         self.uploadColorState = SColor.fromString(key, defaultValue: self.uploadColorState)
         Store.shared.set(key: "\(self.title)_uploadColor", value: self.uploadColorState.key)
         dashboard?.upload.setColor(uploadText)
-        ranking?.upload.textColor = uploadText
+        ranking?.headers[0].textColor = uploadText
         chart?.setColors(out: uploadColor)
     }
     @objc private func toggleDownloadColor(_ sender: NSMenuItem) {
@@ -316,7 +324,7 @@ internal final class Popup: PopupWrapper {
         self.downloadColorState = SColor.fromString(key, defaultValue: self.downloadColorState)
         Store.shared.set(key: "\(self.title)_downloadColor", value: self.downloadColorState.key)
         dashboard?.download.setColor(downloadText)
-        ranking?.download.textColor = downloadText
+        ranking?.headers[1].textColor = downloadText
         chart?.setColors(in: downloadColor)
     }
     @objc private func toggleReverseOrder(_ sender: NSControl) {
@@ -352,77 +360,6 @@ internal final class Popup: PopupWrapper {
         Store.shared.set(key: "\(self.title)_chartFixedScaleSize", value: self.chartFixedScaleSize.key)
         self.chart?.setScale(self.chartScale, Double(newUnit.toBytes(self.chartFixedScale)))
         self.display()
-    }
-}
-
-// MARK: - Fixed-width popup rows
-
-private let panelWidth = Constants.Popup.width
-private let headingFont = NSFont.systemFont(ofSize: 12, weight: .semibold)
-private let numberFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
-
-private extension NSView {
-    func label(_ text: String, x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat = 18,
-               font: NSFont = .systemFont(ofSize: 12), align: NSTextAlignment = .natural,
-               color: NSColor = .labelColor) -> NSTextField {
-        let field = NSTextField(labelWithString: text)
-        field.font = font
-        field.textColor = color
-        field.alignment = align
-        field.lineBreakMode = .byTruncatingTail
-        field.maximumNumberOfLines = 1
-        field.frame = NSRect(x: x, y: y, width: width, height: height)
-        field.fitCaption()
-        addSubview(field)
-        return field
-    }
-}
-
-private extension NSTextField {
-    func fitCaption() {
-        guard let font else { return }
-        var size = font.pointSize
-        while intrinsicContentSize.width + 3 > bounds.width && size > 9 {
-            size -= 0.5
-            self.font = NSFontManager.shared.convert(font, toSize: size)
-        }
-        if intrinsicContentSize.width + 3 > bounds.width { toolTip = stringValue }
-    }
-
-    func setReading(_ text: String, size: CGFloat, weight: NSFont.Weight = .regular) {
-        guard stringValue != text else { return }
-        stringValue = text
-        var points = size
-        font = .monospacedDigitSystemFont(ofSize: points, weight: weight)
-        while intrinsicContentSize.width + 3 > bounds.width && points > 9 {
-            points -= 1
-            font = .monospacedDigitSystemFont(ofSize: points, weight: weight)
-        }
-        toolTip = intrinsicContentSize.width + 3 > bounds.width ? text : nil
-    }
-}
-
-private class Section: NSView {
-    override var isFlipped: Bool { true }
-    private lazy var height = heightAnchor.constraint(equalToConstant: frame.height)
-
-    init(_ size: CGFloat, separator: Bool = false) {
-        super.init(frame: NSRect(x: 0, y: 0, width: panelWidth, height: size))
-        height.isActive = true
-        if separator {
-            let line = NSBox(frame: NSRect(x: 3, y: 0, width: panelWidth - 6, height: 1))
-            line.boxType = .separator
-            addSubview(line)
-        }
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-
-    func setHeight(_ size: CGFloat) -> Bool {
-        guard height.constant != size else { return false }
-        height.constant = size
-        isHidden = size == 0
-        return true
     }
 }
 
@@ -569,126 +506,6 @@ private final class TrafficTotals: Section {
             }
         }
         toolTip = lastReset.flatMap { elapsed.string(from: $0, to: Date()) }.map { localizedString("Last reset", $0) }
-    }
-}
-
-// MARK: - Process ranking
-
-private final class TrafficRanking: Section {
-    private static let column: CGFloat = 74
-    private static let top: CGFloat = 32
-    private static let rowHeight: CGFloat = 24
-    private static let split = panelWidth - 7 - 2 * column
-    private(set) var upload: NSTextField!
-    private(set) var download: NSTextField!
-    private var message: NSTextField!
-    private var rows: [Row] = []
-    private var placeholderCount = 0 {
-        didSet {
-            guard oldValue != placeholderCount else { return }
-            setAccessibilityLabel(placeholderCount > 0 ? localizedString("Sampling…") : nil)
-            needsDisplay = true
-        }
-    }
-
-    init(upload: NSColor, download: NSColor) {
-        super.init(0, separator: true)
-        isHidden = true
-        _ = label(localizedString("Top processes"), x: 5, y: 9, width: Self.split - 5, font: headingFont)
-        self.upload = label("↑ " + localizedString("Uploading"), x: Self.split, y: 9, width: Self.column,
-                            font: headingFont, align: .right, color: upload)
-        self.download = label("↓ " + localizedString("Downloading"), x: Self.split + Self.column, y: 9, width: Self.column,
-                              font: headingFont, align: .right, color: download)
-        message = label("", x: 4, y: Self.top + 4, width: panelWidth - 8, align: .center, color: .secondaryLabelColor)
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-
-    func update(_ list: [Network_Process], limit: Int, base: DataSizeBase, unit: String) -> Bool {
-        let count = min(list.count, max(0, limit))
-        while rows.count > count { rows.removeLast().removeFromSuperview() }
-        guard limit > 0 else { return setHeight(0) }
-        let bodyHeight = CGFloat(limit) * Self.rowHeight
-        if count == 0, let text = RankingService.resultMessage(.network) {
-            message.stringValue = text
-            message.frame.origin.y = Self.top + (bodyHeight - message.frame.height) / 2
-            message.isHidden = false
-        } else {
-            message.isHidden = true
-        }
-        placeholderCount = count == 0 && message.isHidden ? limit : 0
-        for i in 0..<count {
-            if i == rows.count {
-                let row = Row(index: i)
-                rows.append(row)
-                addSubview(row)
-            }
-            rows[i].update(list[i], base: base, unit: unit)
-        }
-        return setHeight(Self.top + bodyHeight + 7)
-    }
-
-    // Draw one quiet placeholder per slot without exposing fake processes to VoiceOver.
-    override func draw(_ dirtyRect: NSRect) {
-        guard placeholderCount > 0 else { return }
-        let widths: [CGFloat] = [62, 80, 44, 72, 52, 64, 47, 84]
-        for i in 0..<placeholderCount {
-            let y = Self.top + CGFloat(i) * Self.rowHeight
-            NSColor.labelColor.withAlphaComponent(0.09).setFill()
-            NSBezierPath(roundedRect: NSRect(x: 6, y: y + 4, width: 16, height: 16), xRadius: 4, yRadius: 4).fill()
-            let bar = NSRect(x: 29, y: y + 9, width: widths[i % widths.count], height: 7)
-            NSBezierPath(roundedRect: bar, xRadius: 3.5, yRadius: 3.5).fill()
-            NSColor.tertiaryLabelColor.setFill()
-            for edge in [Self.split + Self.column, Self.split + 2 * Self.column] {
-                NSRect(x: edge - 12, y: y + 12, width: 10, height: 1).fill()
-            }
-        }
-    }
-
-    private final class Row: NSView {
-        private let icon = NSImageView()
-        private var name: NSTextField!
-        private var sent: NSTextField!
-        private var received: NSTextField!
-        private var pid: Int?
-        private let shaded: Bool
-
-        init(index: Int) {
-            shaded = index.isMultiple(of: 2)
-            super.init(frame: NSRect(x: 0, y: top + CGFloat(index) * rowHeight, width: panelWidth, height: rowHeight))
-            icon.imageScaling = .scaleProportionallyUpOrDown
-            icon.frame = NSRect(x: 6, y: 4, width: 16, height: 16)
-            addSubview(icon)
-            name = label("", x: 27, y: 3, width: split - 27)
-            sent = label("", x: split, y: 3, width: column, align: .right)
-            received = label("", x: split + column, y: 3, width: column, align: .right)
-            sent.setAccessibilityLabel(localizedString("Uploading"))
-            received.setAccessibilityLabel(localizedString("Downloading"))
-            addTrackingArea(NSTrackingArea(rect: bounds, options: [.activeAlways, .mouseEnteredAndExited], owner: self))
-        }
-
-        required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-
-        private var hovered = false
-        override func mouseEntered(with event: NSEvent) { hovered = true; needsDisplay = true }
-        override func mouseExited(with event: NSEvent) { hovered = false; needsDisplay = true }
-
-        override func draw(_ dirtyRect: NSRect) {
-            guard hovered || shaded else { return }
-            NSColor.labelColor.withAlphaComponent(hovered ? 0.09 : 0.04).setFill()
-            NSBezierPath(roundedRect: bounds.insetBy(dx: 2, dy: 0), xRadius: 5, yRadius: 5).fill()
-        }
-
-        func update(_ process: Network_Process, base: DataSizeBase, unit: String) {
-            if pid != process.pid || name.stringValue != process.name {
-                icon.image = process.icon
-                name.stringValue = process.name
-                pid = process.pid
-                toolTip = "\(process.name) (PID: \(process.pid))"
-            }
-            sent.setReading(Units(bytes: Int64(process.upload)).getReadableSpeed(base: base, unit: unit), size: 11)
-            received.setReading(Units(bytes: Int64(process.download)).getReadableSpeed(base: base, unit: unit), size: 11)
-        }
     }
 }
 
