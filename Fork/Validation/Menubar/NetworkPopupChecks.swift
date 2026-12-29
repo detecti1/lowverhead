@@ -146,6 +146,18 @@ func checkNetworkPopup() throws {
     }
     let success = { [RankingService.Entry(pid: -100, name: "Browser", usage: 0, read: 7, write: 11)] }
     expectResult(success, name: "Browser")
+    // The settings preview keeps this 30 s reader active while the popup is closed.
+    popup.releaseContent()
+    popup.processCallback(expired)
+    flush()
+    reader.start()
+    popup.prepareForDisplay()
+    refresh()
+    guard text("Browser") != nil else { fail("Discarded active network preview sample") }
+    reader.stop()
+    refresh()
+    guard text("Browser") == nil else { fail("Old network sample survived preview closure") }
+    expectResult(success, name: "Browser")
     expectResult({ throw CocoaError(.xpcConnectionInterrupted) }, name: nil)
     try capturePanels([popup], dark: false, name: "network-unavailable")
     expectResult(success, name: "Browser")

@@ -18,7 +18,7 @@ internal final class Popup: PopupWrapper {
     private var connectivityHistory = GridChartData(capacity: 90)
     private var checks: [Network_Connectivity] = []
     private var latestUsage: Network_Usage?
-    // Display only. The ranking service always builds a new baseline on reopen.
+    // Display only. The ranking service builds a new baseline after the last consumer leaves.
     private var recentProcesses: [Network_Process] = []
     private var dashboard: TrafficHeader?
     private var chart: NetworkChartView?
@@ -208,7 +208,7 @@ internal final class Popup: PopupWrapper {
 
     private func renderProcesses() {
         guard let ranking else { return }
-        if let sampledAt = recentProcesses.first?.time, !(0..<3).contains(Date().timeIntervalSince(sampledAt)) {
+        if let sampledAt = recentProcesses.first?.time, !RankingService.canDisplay(.network, sampledAt: sampledAt) {
             self.recentProcesses = []
         }
         let base = self.base, unit = speedUnit

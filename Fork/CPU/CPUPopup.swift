@@ -238,7 +238,7 @@ internal final class Popup: PopupWrapper {
 
     private func renderProcesses() {
         guard let ranking else { return }
-        if let date = recentProcesses?.date, !(0..<3).contains(Date().timeIntervalSince(date)) {
+        if let date = recentProcesses?.date, !RankingService.canDisplay(.CPU, sampledAt: date) {
             recentProcesses = nil
         }
         let resized = ranking.update(recentProcesses?.rows ?? [], limit: numberOfProcesses, message: RankingService.resultMessage(.CPU)) {

@@ -196,6 +196,13 @@ func checkCPUPopup() throws {
     guard text(names[0]) == nil, text(RankingService.header(.CPU)) != nil else { fail("Stale CPU rows on error") }
     deliver { [RankingService.Entry(pid: -2, name: "Recovered", usage: 17.1, read: 0, write: 0)] }
     guard text("Recovered") != nil else { fail("Missing CPU recovery") }
+    // A second consumer joining the preview must reuse its sample even after 3 s.
+    popup.releaseContent()
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: 3.1))
+    reader.start()
+    popup.prepareForDisplay()
+    refresh()
+    guard text("Recovered") != nil else { fail("Discarded active CPU preview sample") }
     deliver { [] }
     guard text("Recovered") == nil, text(RankingService.header(.CPU)) != nil else { fail("Stale CPU rows on empty result") }
     deliver { [RankingService.Entry(pid: -2, name: "Recovered", usage: 17.1, read: 0, write: 0)] }

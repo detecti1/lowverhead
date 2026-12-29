@@ -86,20 +86,31 @@ public enum RankingService {
     }
 
     // Both popups and previews render on the main queue.
-    fileprivate static var status: [ModuleType: (text: String, warmingUp: Bool)] = [:]
-    public static func statusMessage(_ module: ModuleType) -> String? {
-        status[module]?.text
+    fileprivate enum Status {
+        case ready(interval: TimeInterval)
+        case warmingUp(String)
+        case unavailable(String)
+    }
+    fileprivate static var status: [ModuleType: Status] = [:]
+
+    // A still-visible settings preview shares its current sample with the popup.
+    // Once the reader stops, only a quick reopen may reuse the previous display.
+    public static func canDisplay(_ module: ModuleType, sampledAt: Date) -> Bool {
+        let age = Date().timeIntervalSince(sampledAt)
+        if case .ready(let interval) = status[module] { return (0..<max(3, interval)).contains(age) }
+        return (0..<3).contains(age)
     }
 
     // CPU and network popups draw placeholders during warmup. The settings preview
     // still uses the regular header, including the sampling message.
     public static func resultMessage(_ module: ModuleType) -> String? {
-        guard let result = status[module], !result.warmingUp else { return nil }
-        return result.text
+        guard case .unavailable(let text) = status[module] else { return nil }
+        return text
     }
 
     static func header(_ module: ModuleType) -> String {
-        statusMessage(module) ?? localizedString("Process")
+        if case .warmingUp(let text) = status[module] { return text }
+        return resultMessage(module) ?? localizedString("Process")
     }
 }
 
@@ -147,7 +158,10 @@ open class NativeProcessReader<Row: Codable>: Reader<[Row]> {
         let wasActive = active
         super.stop()
         invalidate()
-        if wasActive { callbackHandler([]) }
+        if wasActive {
+            if case .ready = RankingService.status[kind] { RankingService.status[kind] = nil }
+            callbackHandler([])
+        }
     }
 
     public override func read() { request() }
@@ -171,6 +185,7 @@ open class NativeProcessReader<Row: Codable>: Reader<[Row]> {
         } else {
             firstRead = nil
         }
+        let sampleInterval = interval ?? Double(defaultInterval)
         let generation = token
         pending = true
         lockState.unlock()
@@ -180,35 +195,33 @@ open class NativeProcessReader<Row: Codable>: Reader<[Row]> {
             let limit = Store.shared.int(key: "\(self.kind.stringValue)_processes", defaultValue: self.kind == .disk ? 5 : 8)
             let combined = self.kind == .RAM && Store.shared.bool(key: "RAM_combinedProcesses", defaultValue: false)
             var rows: [Row] = []
-            var state: String?
-            var warmup = false
+            let state: RankingService.Status
             let zh = Bundle.main.preferredLocalizations.first?.hasPrefix("zh") == true
             do {
                 if limit > 0 {
                     rows = try self.fetch(self.kind, generation, limit, combined).map(self.convert)
                 }
-                if rows.isEmpty { state = zh ? "暂无数据" : "No data" }
+                state = rows.isEmpty ? .unavailable(zh ? "暂无数据" : "No data") : .ready(interval: sampleInterval)
             } catch CollectorClientError.warmingUp {
-                state = zh ? "采样中…" : "Sampling…"
-                warmup = true
+                state = .warmingUp(zh ? "采样中…" : "Sampling…")
             } catch CollectorClientError.permissionDenied {
-                state = zh ? "权限不足" : "Access denied"
+                state = .unavailable(zh ? "权限不足" : "Access denied")
             } catch CollectorClientError.scanFailed {
-                state = zh ? "读取失败" : "Read failed"
+                state = .unavailable(zh ? "读取失败" : "Read failed")
             } catch {
-                state = zh ? "服务不可用" : "Unavailable"
+                state = .unavailable(zh ? "服务不可用" : "Unavailable")
             }
-            DispatchQueue.main.async { [weak self, rows, state, warmup] in
+            DispatchQueue.main.async { [weak self, rows] in
                 guard let self else { return }
                 self.lockState.lock()
                 guard generation == self.token else { self.lockState.unlock(); return }
                 self.pending = false
                 self.lockState.unlock()
                 guard self.active else { return }
-                RankingService.status[self.kind] = state.map { ($0, warmup) }
+                RankingService.status[self.kind] = state
                 self.value = rows
                 self.callbackHandler(rows)
-                guard warmup else { return }
+                guard case .warmingUp = state else { return }
                 if let firstRead {
                     DispatchQueue.main.asyncAfter(deadline: .now() + self.warmupInterval) { [weak self] in
                         self?.request(ifCurrent: generation, afterBaseline: firstRead)
