@@ -592,6 +592,9 @@ public class LineChartView: ChartView {
         if !self.minMaxLabel.isHidden {
             self.minMaxLabel.stringValue = toolTipFunc?(DoubleValue(maxValue)) ?? "\(Int(maxValue.rounded(toPlaces: 2) * 100))\(suffix)"
             self.minMaxLabel.textColor = self.isDarkMode ? .white : .textColor
+            if self.minMaxLabel.drawsBackground {
+                self.minMaxLabel.backgroundColor = NSColor(white: self.isDarkMode ? 0.15 : 1, alpha: 0.8)
+            }
             self.minMaxLabel.sizeToFit()
             let y = flipY ? xLegendHeight : height + xLegendHeight - self.minMaxLabel.frame.height
             self.minMaxLabel.setFrameOrigin(NSPoint(x: 0, y: y))
@@ -837,6 +840,11 @@ public class LineChartView: ChartView {
         self.displayIfVisible()
     }
     
+    fileprivate func styleDirectionLabel() {
+        minMaxLabel.font = .monospacedDigitSystemFont(ofSize: 10, weight: .regular)
+        minMaxLabel.drawsBackground = true
+    }
+
     public func setMinMax(_ newValue: Bool) {
         guard self.read({ self.minMax }) != newValue else { return }
         self.write { self.minMax = newValue }
@@ -945,7 +953,8 @@ public class NetworkChartView: ChartView {
         scale: Scale = .none,
         fixedScale: Double = 1,
         animation: Bool = true,
-        history: NetworkChartData? = nil
+        history: NetworkChartData? = nil,
+        showDirections: Bool = false
     ) {
         self.reversedOrder = reversedOrder
         
@@ -970,9 +979,16 @@ public class NetworkChartView: ChartView {
             let speedUnit: String = self?.read { self?.speedUnit ?? NetworkSpeedUnitAuto } ?? NetworkSpeedUnitAuto
             return Units(bytes: Int64(v.value)).getReadableSpeed(base: base, unit: speedUnit)
         }
-        self.inChart.setToolTipFunc(tooltip)
-        self.outChart.setToolTipFunc(tooltip)
-        
+        if showDirections {
+            self.inChart.styleDirectionLabel()
+            self.outChart.styleDirectionLabel()
+            self.inChart.setToolTipFunc { "↓ " + tooltip($0) }
+            self.outChart.setToolTipFunc { "↑ " + tooltip($0) }
+        } else {
+            self.inChart.setToolTipFunc(tooltip)
+            self.outChart.setToolTipFunc(tooltip)
+        }
+
         self.addSubview(self.inChart)
         self.addSubview(self.outChart)
     }

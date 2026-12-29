@@ -34,6 +34,21 @@
     "zh-Hans": "基于 Serhiy Mytrovtsiy 的 Stats 独立维护",
     "zh-Hant": "基於 Serhiy Mytrovtsiy 的 Stats 獨立維護"
   },
+  "Network name": {
+    "en": "Network name",
+    "zh-Hans": "网络名称",
+    "zh-Hant": "網路名稱"
+  },
+  "Sampling…": {
+    "en": "Sampling…",
+    "zh-Hans": "采样中…",
+    "zh-Hant": "取樣中…"
+  },
+  "Checking…": {
+    "en": "Checking…",
+    "zh-Hans": "检测中…",
+    "zh-Hant": "檢測中…"
+  },
   "Connectivity check": {
     "en": "Connectivity check",
     "zh-Hans": "连通性检测",

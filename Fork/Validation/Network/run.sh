@@ -2,7 +2,7 @@
 set -euo pipefail
 products=$(cd "${1:?Pass the testable Xcode products directory}" && pwd -P)
 cd "$(dirname "$0")/../../.."
-if grep -iEn 'ip\.mac-stats\.com|publicIP|Public IP|\$addr\.public' Modules/Net/*.swift; then
+if grep -iEn 'ip\.mac-stats\.com|publicIP|Public IP|\$addr\.public' Modules/Net/*.swift Fork/Network/*.swift; then
     echo "Unexpected public IP lookup or UI in Net" >&2
     exit 1
 fi

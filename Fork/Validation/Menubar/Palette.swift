@@ -9,7 +9,7 @@ func color(_ key: String, _ fallback: SColor) -> NSColor {
     SColor.fromString(Store.shared.string(key: key, defaultValue: fallback.key)).additional as! NSColor
 }
 
-private func capturePanels(_ popups: [PopupWrapper], dark: Bool, name: String) throws {
+func capturePanels(_ popups: [PopupWrapper], dark: Bool, name: String) throws {
     let width = Constants.Popup.width
     let frame = NSRect(x: 0, y: 0, width: (width + 12) * CGFloat(popups.count), height: popups.count == 1 ? popups[0].frame.height + 6 : 423)
     let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
@@ -54,7 +54,10 @@ private func panels() -> [PopupWrapper] {
             app: total * 0.36, cache: gb, swap: Swap(total: 0, used: 0, free: 0),
             pressure: Pressure(level: 1, value: .normal, percentage: samplePressure(i)), swapins: 0, swapouts: 0), uptime: Double(i))
         net.usageCallback(Network_Usage(bandwidth: Bandwidth(upload: Int64(36_000 * (1 + wave * 0.5)), download: Int64(193_000 * (1 - wave * 0.2))),
-                                      total: Bandwidth(upload: 30_000_000, download: 150_000_000)))
+                                      total: Bandwidth(upload: 30_000_000, download: 150_000_000),
+                                      laddr: Network_addr(v4: "192.0.2.24"),
+                                      interface: Network_interface(status: true, displayName: "Wi-Fi", BSDName: "en0"),
+                                      connectionType: .wifi))
     }
     flush()
     return [cpu, ram, net]
@@ -71,6 +74,7 @@ func checkPalette() throws {
     try checkOverrides()
     checkProcessRows()
     try checkMemoryPopup()
+    try checkNetworkPopup()
 }
 
 private func checkCPULoadDefaults() {

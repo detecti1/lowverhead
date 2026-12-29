@@ -87,6 +87,10 @@ public enum RankingService {
 
     // Both popups and previews render on the main queue.
     fileprivate static var status: [ModuleType: String] = [:]
+    public static func statusMessage(_ module: ModuleType) -> String? {
+        status[module]
+    }
+
     static func header(_ module: ModuleType) -> String {
         status[module] ?? localizedString("Process")
     }
