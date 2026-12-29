@@ -77,6 +77,7 @@ final class SensorButton: NSButton {
     var value = "" { didSet { if value != oldValue { needsDisplay = true } } }
     var onHover: ((SensorButton?) -> Void)?
     private var hovered = false
+    private var waitingForExit = false
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -106,8 +107,27 @@ final class SensorButton: NSButton {
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
-    override func mouseEntered(with event: NSEvent) { hovered = true; onHover?(self); needsDisplay = true }
-    override func mouseExited(with event: NSEvent) { hovered = false; onHover?(nil); needsDisplay = true }
+    // A replacement under the stationary pointer can get a fresh enter event
+    // immediately after dismissal. Wait for an actual return to the reading.
+    func resetHoverAfterClick() {
+        guard let window else { return }
+        waitingForExit = bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil))
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        guard !waitingForExit else { return }
+        hovered = true
+        onHover?(self)
+        needsDisplay = true
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        waitingForExit = false
+        guard hovered else { return }
+        hovered = false
+        onHover?(nil)
+        needsDisplay = true
+    }
 
     override func becomeFirstResponder() -> Bool {
         guard super.becomeFirstResponder() else { return false }

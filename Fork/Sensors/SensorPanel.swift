@@ -44,6 +44,11 @@ final class SensorPanel: Section {
     }
 
     private func build(focus: String? = nil) {
+        // Removing the old controls also removes the first responder. Restore
+        // keyboard navigation without turning a click into persistent focus.
+        let event = NSApp.currentEvent?.type
+        let mouse = event == .leftMouseDown || event == .leftMouseUp
+        let restoreFocus = !mouse && (window?.firstResponder as? NSControl)?.superview === self
         hovered = nil
         updates.removeAll(keepingCapacity: true)
         charts.removeAll(keepingCapacity: true)
@@ -73,8 +78,13 @@ final class SensorPanel: Section {
         }
         refresh()
         if setHeight(y) { onResize?() }
-        if let focus, let control = subviews.first(where: { $0.identifier?.rawValue == focus }) {
-            window?.makeFirstResponder(control)
+        if let focus, let window, let control = subviews.first(where: { $0.identifier?.rawValue == focus }) {
+            // Keep Esc and arrow navigation available while a history is open.
+            if restoreFocus || (mouse && (control as? SensorButton)?.selected == true) {
+                window.makeFirstResponder(control)
+            } else if mouse, let button = control as? SensorButton {
+                button.resetHoverAfterClick()
+            }
         }
     }
 

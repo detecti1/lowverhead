@@ -192,10 +192,39 @@ func checkSensorPopup() throws {
     try save("sensors-hover")
     chart.mouseExited(with: hover)
     target.mouseExited(with: hover)
-    target.performClick(nil)
-    content.layoutSubtreeIfNeeded()
-    guard window.frame.maxY == initial.maxY, window.frame.width == initial.width,
-          body.subviews.contains(where: { $0.identifier?.rawValue == "history" }) else { fail("History window anchor") }
+    func control(_ key: String) -> NSControl {
+        guard let control = body.subviews.first(where: { $0.identifier?.rawValue == key }) as? NSControl
+        else { fail("Missing sensor control " + key) }
+        return control
+    }
+    func activate(_ key: String) {
+        let sender = control(key)
+        guard sender.sendAction(sender.action!, to: sender.target) else { fail("Inactive control " + key) }
+        content.layoutSubtreeIfNeeded()
+    }
+    func switchMode(_ index: Int) {
+        let key = "distribution-mode"
+        (control(key) as! NSSegmentedControl).selectedSegment = index
+        activate(key)
+        guard window.firstResponder !== control(key) else { fail("Temperature mode took keyboard focus") }
+    }
+    switchMode(1)
+    switchMode(0)
+    guard window.frame == initial else { fail("Temperature mode did not reset") }
+    for key in ["TB1T", "power", "PPBR", "electrical", "IDBR"] {
+        let group = key == "power" || key == "electrical"
+        activate(key)
+        if !group {
+            guard (control(key) as? SensorButton)?.selected == true else { fail("Missing history for " + key) }
+            activate(key == "PPBR" ? "close-history" : key)
+            guard (control(key) as? SensorButton)?.selected == false else { fail("Selection persisted for " + key) }
+        }
+        guard window.firstResponder !== control(key) else { fail("Unfocused activation left highlight on " + key) }
+    }
+    activate("electrical")
+    activate("power")
+    guard window.frame == initial else { fail("Sensor controls did not reset") }
+    try save("sensors-dismissed")
     func press(_ code: UInt16) {
         guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
                                           windowNumber: window.windowNumber, context: nil, characters: "",
@@ -203,6 +232,11 @@ func checkSensorPopup() throws {
               let responder = window.firstResponder as? SensorButton else { fail("Missing keyboard focus") }
         responder.keyDown(with: event)
     }
+    guard window.makeFirstResponder(control("Tp0g")) else { fail("Cannot focus temperature") }
+    press(36)
+    content.layoutSubtreeIfNeeded()
+    guard window.frame.maxY == initial.maxY, window.frame.width == initial.width,
+          body.subviews.contains(where: { $0.identifier?.rawValue == "history" }) else { fail("History window anchor") }
     press(53)
     guard window.frame == initial else { fail("History dismissal") }
     press(124)
