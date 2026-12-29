@@ -4,7 +4,16 @@
 
 A lightweight, open-source system monitor for the macOS menu bar. A performance-focused fork of [Stats](https://github.com/exelban/stats).
 
-[简体中文](README.zh-CN.md) · [Menu bar examples](docs/menubar/README.md) · [Service permissions](CollectorHelper/README.md)
+[简体中文](README.zh-CN.md) · [Menu bar and popups](docs/menubar/README.md) · [Service permissions](CollectorHelper/README.md)
+
+<picture>
+  <source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/menubar/panels-en-narrow-dark.png">
+  <source media="(max-width: 700px)" srcset="docs/menubar/panels-en-narrow-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/menubar/panels-en-dark.png">
+  <img alt="Lowverhead menu bar widgets above their popups, showing memory pressure, CPU usage, CPU and GPU temperatures, and upload and download speeds" src="docs/menubar/panels-en-light.png">
+</picture>
+
+Click a widget to see its history and details. The previews above show the top of each popup with sample data. [See all four popups](docs/menubar/README.md#完整弹窗) (in Chinese).
 
 Lowverhead is independently maintained. Stats was created by Serhiy Mytrovtsiy. We thank the [upstream contributors and translators](docs/credits.md).
 

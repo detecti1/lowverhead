@@ -2,7 +2,9 @@
 
 [中文首页](../README.zh-CN.md) · [English](../README.md) · [服务权限](../CollectorHelper/README.md)
 
-全新配置默认启用 [Lowverhead 菜单栏样式](menubar/README.md)。CPU 柱状图、双行传感器读数、内存饼图和双行网速都能单独切换。导入 Stats 设置或升级时保留原有样式选择。
+全新配置默认启用 [Lowverhead 菜单栏样式](menubar/README.md)。内存饼图、CPU 柱状图、双行传感器读数和双行网速都能单独切换。导入 Stats 设置或升级时保留原有样式选择。
+
+[查看菜单栏与四个完整弹窗](menubar/README.md#完整弹窗)。示例中 RAM 饼图显示内存构成，CPU 双柱显示各组核心的使用率，C 和 G 分别表示 CPU 和 GPU 均温，↑ 和 ↓ 分别表示上传和下载。图中读数和进程均为示例。
 
 ## 安装与首次启动
 
@@ -52,7 +54,7 @@ build/Lowverhead.app/Contents/MacOS/Lowverhead --collector-preflight
 
 ## CPU 弹窗
 
-[浅色整窗](menubar/cpu-light.png) · [深色面板](menubar/cpu-dark.png)。两张图均使用样例数据。
+[浅色预览（展开逐核详情）](menubar/cpu-light.png) · [深色预览（收起逐核详情）](menubar/cpu-dark.png)。
 
 顶部显示整机使用率、温度和全核平均频率。将指针放在 GHz 读数上可查看 MHz。历史图从下往上依次为系统和用户占用，上沿表示总使用率。图下的三项百分比持续显示当前值，另起一行显示 1、5、15 分钟平均负载。平均负载没有百分号。
 
@@ -64,7 +66,7 @@ build/Lowverhead.app/Contents/MacOS/Lowverhead --collector-preflight
 
 ## 内存弹窗
 
-[深色预览（折叠历史）](menubar/memory-dark.png) · [浅色预览（展开历史）](menubar/memory-light.png)。两张图均使用样例数据。
+[深色预览（折叠历史）](menubar/memory-dark.png) · [浅色预览（展开历史）](menubar/memory-light.png)。
 
 左上角显示系统内存压力等级、百分比和近期趋势。右上角的 SWAP 显示已用量和当前已分配量，分母会随系统分配变化。↑ 表示每秒换出量，↓ 表示每秒换入量。首次采样或计数器重置时，速率显示为「—」。
 
@@ -72,7 +74,7 @@ build/Lowverhead.app/Contents/MacOS/Lowverhead --collector-preflight
 
 ## 网络弹窗
 
-[浅色预览（展开接口）](menubar/network-light.png) · [深色预览（收起接口）](menubar/network-dark.png)。两张图均使用样例数据。
+[浅色预览（展开接口）](menubar/network-light.png) · [深色预览（收起接口）](menubar/network-dark.png)。
 
 顶部速率、累计流量和进程排行均为左侧 ↑ 上传、右侧 ↓ 下载。趋势图默认上半部为上传，下半部为下载，箭头旁是各自的峰值。将指针移到曲线上可查看当时的速率。弹窗设置中的「调转顺序」只交换曲线的上下位置。点击累计流量中间的重置按钮可同时清零两个累计值。
 
@@ -82,7 +84,7 @@ build/Lowverhead.app/Contents/MacOS/Lowverhead --collector-preflight
 
 ## 传感器与历史
 
-[浅色预览（温度分布）](menubar/sensors-light.png) · [深色预览（数值和单项历史）](menubar/sensors-dark.png)。两张图均使用样例数据。
+[浅色预览（温度分布）](menubar/sensors-light.png) · [深色预览（数值和单项历史）](menubar/sensors-dark.png)。
 
 顶部用蓝色、青绿色分别显示 CPU 和 GPU 的平均温度曲线。旁边的「最高」是当前最高温度。沿曲线移动指针可对照同一时刻的两项均温。点击均温、最高温度、温度格或其他非风扇读数，可展开一条单项历史。再点一次即可收起。每项最多保留 120 个样本，图表时长随采样间隔变化。
 
