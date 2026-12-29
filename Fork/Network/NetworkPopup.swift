@@ -683,8 +683,10 @@ private final class ConnectivitySection: Section {
         }
         status.stringValue = localizedString(online ? "Online" : "Offline")
         if online {
+            // Keep outages on the grid, but only successful replies have timings.
+            let replies = checks.filter(\.status)
             func average(_ key: KeyPath<Network_Connectivity, Double>) -> Double {
-                (checks.reduce(0) { $0 + $1[keyPath: key] } / Double(checks.count)).rounded(toPlaces: 2)
+                (replies.reduce(0) { $0 + $1[keyPath: key] } / Double(replies.count)).rounded(toPlaces: 2)
             }
             latency.setReading("\(localizedString("Latency"))  \(average(\.latency)) ms", size: 11)
             jitter.setReading("\(localizedString("Jitter"))  \(average(\.jitter)) ms", size: 11)

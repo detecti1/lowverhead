@@ -1138,6 +1138,12 @@ internal class ConnectivityReader: Reader<Network_Connectivity> {
         func complete(_ response: URLResponse?, _ error: Error?) {
             guard self.generation == generation else { return }
             self.httpTask = nil
+            defer { self.isPinging = false }
+            guard let http = response as? HTTPURLResponse, (200...399).contains(http.statusCode), error == nil else {
+                self.status = false
+                return
+            }
+            // Only successful replies participate in the rolling jitter estimate.
             let endTime = DispatchTime.now()
             let elapsed = Double(endTime.uptimeNanoseconds - startTime.uptimeNanoseconds) / 1_000_000
             
@@ -1151,13 +1157,7 @@ internal class ConnectivityReader: Reader<Network_Connectivity> {
                 }
             }
             self.previousLatency = elapsed
-            
-            if let http = response as? HTTPURLResponse {
-                self.status = (200...399).contains(http.statusCode) && error == nil
-            } else {
-                self.status = false
-            }
-            self.isPinging = false
+            self.status = true
         }
         self.httpTask = URLSession.shared.dataTask(with: request) { _, response, error in
             DispatchQueue.main.async { complete(response, error) }

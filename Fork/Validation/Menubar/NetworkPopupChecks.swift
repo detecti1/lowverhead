@@ -194,9 +194,13 @@ func checkNetworkPopup() throws {
     try capturePanels([popup], dark: false, name: "network-online")
     let online = popup.frame.height
     guard text(localizedString("Online")) != nil else { fail("Missing connectivity result") }
-    popup.connectivityCallback(Network_Connectivity(status: false))
+    popup.connectivityCallback(Network_Connectivity(status: false, latency: 3000, jitter: 999))
     refresh()
     guard text(localizedString("Offline")) != nil, popup.frame.height < online else { fail("Stale latency") }
+    popup.connectivityCallback(Network_Connectivity(status: true, latency: 16, jitter: 2.8))
+    refresh()
+    guard text(localizedString("Latency") + "  14.0 ms") != nil,
+          text(localizedString("Jitter") + "  2.0 ms") != nil else { fail("Offline samples skewed recovery") }
     ConnectivityReader.enabled = false
     popup.connectivityCallback(nil)
     refresh()
