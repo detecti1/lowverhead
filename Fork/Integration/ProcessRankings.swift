@@ -119,6 +119,8 @@ open class NativeProcessReader<Row: Codable>: Reader<[Row]> {
     private let convert: (RankingService.Entry) -> Row
     private let lockState = NSLock()
     private var token = UUID()
+    private enum Baseline { case disabled, waiting, established }
+    private var baseline = Baseline.waiting
     private var pending = false
     private let warmupInterval: TimeInterval = 0.25
     private var lastRequest: TimeInterval?
@@ -139,13 +141,13 @@ open class NativeProcessReader<Row: Codable>: Reader<[Row]> {
         setInterval(max(1, interval))
     }
 
-    private func invalidate() {
-        lockState.lock()
+    // Called under lockState. A disabled ranking cannot lend a baseline to a
+    // later visible ranking, even when both use one settings preview.
+    private func resetSession(_ state: Baseline = .waiting) {
         token = UUID()
+        baseline = state
         pending = false
         lastRequest = nil
-        lockState.unlock()
-        value = nil
     }
 
     public override func pause() {
@@ -157,7 +159,8 @@ open class NativeProcessReader<Row: Codable>: Reader<[Row]> {
     public override func stop() {
         let wasActive = active
         super.stop()
-        invalidate()
+        lockState.withLock { resetSession() }
+        value = nil
         if wasActive {
             if case .ready = RankingService.status[kind] { RankingService.status[kind] = nil }
             callbackHandler([])
@@ -166,33 +169,38 @@ open class NativeProcessReader<Row: Codable>: Reader<[Row]> {
 
     public override func read() { request() }
 
-    private func request(ifCurrent previous: UUID? = nil, afterBaseline baseline: TimeInterval? = nil) {
+    private func request(ifCurrent previous: UUID? = nil, afterBaseline started: TimeInterval? = nil) {
         lockState.lock()
-        guard active, !pending, previous == nil || previous == token else { lockState.unlock(); return }
+        guard active, previous == nil || previous == token else { lockState.unlock(); return }
+        let limit = Store.shared.int(key: "\(kind.stringValue)_processes", defaultValue: kind == .disk ? 5 : 8)
+        let fastStart = kind == .network || kind == .CPU
+        if fastStart && (limit == 0) != (baseline == .disabled) {
+            resetSession(limit == 0 ? .disabled : .waiting)
+        }
+        guard !pending else { lockState.unlock(); return }
+        let sampleInterval = interval ?? Double(defaultInterval)
         let firstRead: TimeInterval?
-        if kind == .network || kind == .CPU {
+        if fastStart && limit > 0 {
             let now = ProcessInfo.processInfo.systemUptime
             // Skip the extra read if another request intervened or the next tick is too close.
-            if let baseline, lastRequest != baseline || now - baseline >= (interval ?? 1) - warmupInterval {
+            if let started, lastRequest != started || now - started >= sampleInterval - warmupInterval {
                 lockState.unlock()
                 return
             }
-            if kind == .network, let lastRequest, now - lastRequest > 3 * (interval ?? Double(defaultInterval)) {
-                token = UUID()
+            if kind == .network, let lastRequest, now - lastRequest > 3 * sampleInterval {
+                resetSession()
             }
-            firstRead = lastRequest == nil ? now : nil
+            firstRead = baseline == .waiting ? now : nil
             lastRequest = now
         } else {
             firstRead = nil
         }
-        let sampleInterval = interval ?? Double(defaultInterval)
         let generation = token
         pending = true
         lockState.unlock()
 
         DispatchQueue.global(qos: .utility).async { [weak self] in
             guard let self else { return }
-            let limit = Store.shared.int(key: "\(self.kind.stringValue)_processes", defaultValue: self.kind == .disk ? 5 : 8)
             let combined = self.kind == .RAM && Store.shared.bool(key: "RAM_combinedProcesses", defaultValue: false)
             var rows: [Row] = []
             let state: RankingService.Status
@@ -216,6 +224,9 @@ open class NativeProcessReader<Row: Codable>: Reader<[Row]> {
                 self.lockState.lock()
                 guard generation == self.token else { self.lockState.unlock(); return }
                 self.pending = false
+                // A transport error before the first valid baseline must not
+                // consume the one early sample reserved for this session.
+                if firstRead != nil, case .warmingUp = state { self.baseline = .established }
                 self.lockState.unlock()
                 guard self.active else { return }
                 RankingService.status[self.kind] = state

@@ -82,6 +82,42 @@ private func check<Row: Codable>(_ reader: NativeProcessReader<Row>, _ kind: Mod
     print(kind.stringValue, "passed hidden, rejected, concurrent, delayed, pause, resume, reconnect and stop")
 }
 
+// Turning rankings off discards an in-flight measurement even if the settings
+// preview keeps the reader running. Re-enabling must use a fresh service token.
+private func checkLimit<Row>(_ reader: NativeProcessReader<Row>, _ kind: ModuleType) {
+    let key = "\(kind.stringValue)_processes"
+    let entered = DispatchSemaphore(value: 0)
+    let release = DispatchSemaphore(value: 0)
+    let lock = NSLock()
+    var tokens = [UUID]()
+    var counts = [Int]()
+    defer { reader.stop(); Store.shared.remove(key) }
+    reader.setInterval(60)
+    reader.fetch = { _, token, limit, _ in
+        require(limit == 8, "service called with disabled ranking")
+        let first = lock.withLock { tokens.append(token); return tokens.count == 1 }
+        if first {
+            entered.signal()
+            require(release.wait(timeout: .now() + 3) == .success, "blocked old ranking")
+        }
+        return [.init(pid: 123, name: "fixture", usage: 40, read: 1, write: 2)]
+    }
+    reader.callbackHandler = { counts.append($0?.count ?? 0) }
+    reader.unlock()
+    reader.start()
+    require(entered.wait(timeout: .now() + 1) == .success, "ranking did not start")
+    Store.shared.set(key: key, value: 0)
+    reader.read()
+    waitUntil({ counts == [0] }, "zero rows did not invalidate pending \(kind) result")
+    Store.shared.set(key: key, value: 8)
+    reader.read()
+    waitUntil({ counts.count == 2 }, "re-enabled \(kind) not sampled")
+    release.signal()
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
+    require(counts == [0, 1] && lock.withLock { tokens.count == 2 && tokens[0] != tokens[1] },
+            "re-enabled \(kind) reused a baseline or accepted a stale reply")
+}
+
 func checkRankings() {
     let store = Store.shared
     func needsWizard() -> Bool {
@@ -100,6 +136,8 @@ func checkRankings() {
                 "fan_1", "NSWindow Frame", "remote_machine"] {
         require(!store.exist(key: key), "migrated excluded preference \(key)")
     }
+    checkLimit(StatsCPU.ProcessReader(.CPU), .CPU)
+    checkLimit(StatsNet.ProcessReader(.network), .network)
     check(StatsCPU.ProcessReader(.CPU), .CPU) { $0.usage == 27.5 && $0.pid == 123 }
     check(StatsRAM.ProcessReader(.RAM), .RAM) { $0.usage == 27.5 && $0.name == "fixture" }
     check(StatsNet.ProcessReader(.network), .network) { $0.download == 17 && $0.upload == 29 && $0.pid == 123 }

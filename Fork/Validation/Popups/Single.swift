@@ -19,12 +19,19 @@ private func checkWarmup<Row>(_ reader: NativeProcessReader<Row>, _ kind: Module
         if reader?.active == true { replies.append(rows?.count ?? 0) }
     }
     defer { reader.stop() }
-    func waitForReply(_ count: Int) {
-        let deadline = Date(timeIntervalSinceNow: 2)
+    func waitForReply(_ count: Int, within seconds: TimeInterval = 2) {
+        let deadline = Date(timeIntervalSinceNow: seconds)
         while replies.count < count && Date() < deadline {
             RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.005))
         }
         guard replies.count == count else { fail("Missing or duplicate \(kind) reply") }
+    }
+    func expectFirstRate(after count: Int) {
+        waitForReply(count + 1)
+        guard replies[count] == 0, RankingService.resultMessage(kind) == nil else { fail("Expected fresh \(kind) baseline") }
+        // Distinguish the first fast sample from CPU's one-second fallback.
+        waitForReply(count + 2, within: 0.95)
+        guard replies[count + 1] > 0 else { fail("Missing first \(kind) rate") }
     }
     reader.setInterval(5)
     reader.unlock()
@@ -36,9 +43,7 @@ private func checkWarmup<Row>(_ reader: NativeProcessReader<Row>, _ kind: Module
     guard lock.withLock({ requests }) == 1 else { fail("\(kind) warmup fired while hidden") }
 
     reader.start()
-    waitForReply(2)
-    waitForReply(3)
-    guard replies[1] == 0, replies[2] > 0 else { fail("Reopening did not get a fresh \(kind) rate") }
+    expectFirstRate(after: 1)
     RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.4))
     guard lock.withLock({ requests }) == 3, reader.interval == 5 else { fail("Unexpected \(kind) polling") }
     reader.pause()
@@ -48,6 +53,26 @@ private func checkWarmup<Row>(_ reader: NativeProcessReader<Row>, _ kind: Module
     waitForReply(5)
     RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.4))
     guard lock.withLock({ requests }) == 5 else { fail("Warmup duplicated an intervening read") }
+
+    let key = "\(kind.stringValue)_processes"
+    defer { Store.shared.remove(key) }
+    Store.shared.set(key: key, value: 0)
+    reader.read()
+    waitForReply(6)
+    guard lock.withLock({ requests }) == 5 else { fail("Disabled \(kind) called the service") }
+    Store.shared.set(key: key, value: 8)
+    reader.read()
+    expectFirstRate(after: 6)
+
+    reader.pause()
+    let service = reader.fetch
+    reader.fetch = { _, _, _, _ in throw CocoaError(.xpcConnectionInterrupted) }
+    reader.start()
+    waitForReply(9)
+    guard RankingService.resultMessage(kind) != nil else { fail("Missing \(kind) startup error") }
+    reader.fetch = service
+    reader.read()
+    expectFirstRate(after: 9)
 }
 
 // Use the same signed client for all readings. Never print a PID or a name.
