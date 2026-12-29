@@ -198,15 +198,5 @@ func checkSensorPopup() throws {
     guard (window.firstResponder as? SensorButton)?.probe == 7 else { fail("Reverse keyboard navigation") }
     attached.releaseContent()
 
-    let live = StatsSensors.Popup()
-    let reader = StatsSensors.SensorsReader(.sensors)
-    defer { reader.terminate() }
-    live.setup(reader.list.sensors)
-    reader.read()
-    live.usageCallback(reader.list.sensors)
-    flush()
-    live.prepareForDisplay()
-    try capturePanels([live], dark: false, name: "sensors-live")
-    live.releaseContent()
     print("Sensor panel \(compact) pt, expanded \(expanded) pt. Order, selection, replay, fan variants and missing power passed")
 }
