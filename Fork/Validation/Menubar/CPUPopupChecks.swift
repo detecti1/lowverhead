@@ -20,7 +20,27 @@ func cpuHistory(_ popup: StatsCPU.Popup) {
     popup.temperatureCallback(67)
 }
 
+private func checkCoreSamples() throws {
+    let cores = [core_s(id: 0, type: .performance), core_s(id: 1, type: .performance),
+                 core_s(id: 2, type: .super), core_s(id: 3, type: .efficiency)]
+    var load = CPU_Load()
+    load.updateCores([0.1, nil, 0.9, 0], combiningThreads: false, cores: cores)
+    let replay = try JSONDecoder().decode(CPU_Load.self, from: JSONEncoder().encode(load))
+    guard replay.usagePerCore.count == 4, replay.coreUsage(1) == nil, replay.coreUsage(2) == 0.9,
+          replay.coreUsage(3) == 0, replay.usagePCores == 0.1, replay.usageSCores == 0.9, replay.usageECores == 0
+    else { fail("Missing ticks moved a core, changed a group mean or hid a real zero") }
+    load.updateCores([0.1, 0.3, nil, 0], combiningThreads: false, cores: cores)
+    guard load.coreUsage(1) == 0.3, load.usagePCores == 0.2, load.usageSCores == nil
+    else { fail("Core recovery or empty group") }
+    load.updateCores([nil, nil, 0.25, 0.75], combiningThreads: true, cores: [])
+    guard load.usagePerCore.count == 2, load.coreUsage(0) == nil, load.coreUsage(1) == 0.5
+    else { fail("Missing threads shifted the next pair") }
+    load.updateCores([], combiningThreads: false, cores: cores)
+    guard load.coreUsage(0) == nil, load.usageECores == nil else { fail("Stale core baseline") }
+}
+
 func checkCPUPopup() throws {
+    try checkCoreSamples()
     let store = Store.shared
     for key in ["systemColor", "userColor", "chartColor", "pCoresColor"] { store.remove("CPU_" + key) }
     store.set(key: "CPU_processes", value: 8)

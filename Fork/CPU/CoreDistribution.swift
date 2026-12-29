@@ -145,7 +145,7 @@ private final class Group: NSView {
             }
         }
         usage.stringValue = percentage(fraction)
-        bars.update(load.usagePerCore)
+        bars.update(load)
     }
 
     func update(_ reading: CPU_Frequency?) {
@@ -175,7 +175,7 @@ private final class Group: NSView {
 private final class CoreBars: NSView {
     var ids: [Int]
     var color = NSColor.systemBlue { didSet { needsDisplay = true } }
-    private var values: [Double] = []
+    private var load = CPU_Load()
     private var step: CGFloat { min(9, bounds.width / CGFloat(ids.count)) }
     var onHover: ((String) -> Void)?
     private var hovered: Int? {
@@ -205,11 +205,11 @@ private final class CoreBars: NSView {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     private func reading(_ id: Int) -> String {
-        "CPU \(id) · " + percentage(values.indices.contains(id) ? values[id] : nil)
+        "CPU \(id) · " + percentage(load.coreUsage(id))
     }
 
-    func update(_ values: [Double]) {
-        self.values = values
+    func update(_ load: CPU_Load) {
+        self.load = load
         if hovered != nil { updateDetail() }
         setAccessibilityValue(ids.map(reading).joined(separator: ", "))
         needsDisplay = true
@@ -231,8 +231,8 @@ private final class CoreBars: NSView {
             let bar = NSRect(x: CGFloat(i) * step + 1, y: 5.5, width: max(1, step - min(2, step / 4)), height: 18)
             NSColor.labelColor.withAlphaComponent(0.065).setFill()
             NSBezierPath(roundedRect: bar, xRadius: 2, yRadius: 2).fill()
-            guard values.indices.contains(id), values[id].isFinite, values[id] > 0 else { continue }
-            let fill = NSRect(x: bar.minX, y: bar.minY, width: bar.width, height: max(1, bar.height * min(1, values[id])))
+            guard let value = load.coreUsage(id), value.isFinite, value > 0 else { continue }
+            let fill = NSRect(x: bar.minX, y: bar.minY, width: bar.width, height: max(1, bar.height * min(1, value)))
             color.setFill()
             NSBezierPath(roundedRect: fill, xRadius: 1.5, yRadius: 1.5).fill()
         }

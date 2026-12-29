@@ -24,7 +24,6 @@ internal class LoadReader: Reader<CPU_Load> {
     
     private var response: CPU_Load = CPU_Load()
     private var numCPUsU: natural_t = 0
-    private var usagePerCore: [Double] = []
     private var cores: [core_s]? = nil
     
     public override func setup() {
@@ -43,11 +42,16 @@ internal class LoadReader: Reader<CPU_Load> {
         self.CPUUsageLock.lock()
         
         let result: kern_return_t = host_processor_info(machHostPort, PROCESSOR_CPU_LOAD_INFO, &self.numCPUsU, &self.cpuInfo, &self.numCpuInfo)
+        var samples = [Double?]()
         if result == KERN_SUCCESS {
-            self.usagePerCore = []
-            
             if let prevCpuInfo = self.prevCpuInfo {
-                for i in 0 ..< Int32(self.numCPUs) {
+                let count = min(Int(self.numCPUs), Int(self.numCPUsU), Int(self.numCpuInfo) / Int(CPU_STATE_MAX))
+                samples.reserveCapacity(count)
+                for i in 0 ..< Int32(count) {
+                    guard CPU_STATE_MAX * (i + 1) <= Int32(self.numPrevCpuInfo) else {
+                        samples.append(nil)
+                        continue
+                    }
                     let user = UInt32(bitPattern: self.cpuInfo[Int(CPU_STATE_MAX * i + CPU_STATE_USER)])
                         &- UInt32(bitPattern: prevCpuInfo[Int(CPU_STATE_MAX * i + CPU_STATE_USER)])
                     let system = UInt32(bitPattern: self.cpuInfo[Int(CPU_STATE_MAX * i + CPU_STATE_SYSTEM)])
@@ -59,28 +63,10 @@ internal class LoadReader: Reader<CPU_Load> {
                         
                     let inUse = UInt64(user) + UInt64(system) + UInt64(nice)
                     let total = inUse + UInt64(idle)
-                    if total != 0 {
-                        self.usagePerCore.append(min(1, Double(inUse) / Double(total)))
-                    }
+                    samples.append(total == 0 ? nil : Double(inUse) / Double(total))
                 }
             }
-            let showHyperthratedCores = Store.shared.bool(key: "CPU_hyperhreading", defaultValue: false)
-            if showHyperthratedCores || !self.hasHyperthreadingCores {
-                self.response.usagePerCore = self.usagePerCore
-            } else {
-                var i = 0
-                var a = 0
-                
-                self.response.usagePerCore = []
-                while i < Int(self.usagePerCore.count/2) {
-                    a = i*2
-                    if self.usagePerCore.indices.contains(a) && self.usagePerCore.indices.contains(a+1) {
-                        self.response.usagePerCore.append((Double(self.usagePerCore[a]) + Double(self.usagePerCore[a+1])) / 2)
-                    }
-                    i += 1
-                }
-            }
-            
+
             if let prevCpuInfo = self.prevCpuInfo {
                 let prevCpuInfoSize: size_t = MemoryLayout<integer_t>.stride * Int(self.numPrevCpuInfo)
                 vm_deallocate(mach_task_self_, vm_address_t(bitPattern: prevCpuInfo), vm_size_t(prevCpuInfoSize))
@@ -124,37 +110,9 @@ internal class LoadReader: Reader<CPU_Load> {
         self.previousInfo = cpuInfo!
         self.response.totalUsage = self.response.systemLoad + self.response.userLoad
         
-        if let cores = self.cores {
-            let eCoresList: [Double] = cores.filter({ $0.type == .efficiency }).enumerated().compactMap { (i, c) -> Double? in
-                if self.response.usagePerCore.indices.contains(Int(c.id)) {
-                    return self.response.usagePerCore[Int(c.id)]
-                }
-                return i < self.usagePerCore.count ? self.usagePerCore[i] : 0
-            }
-            let pCoresList: [Double] = cores.filter({ $0.type == .performance }).enumerated().compactMap { (i, c) -> Double? in
-                if self.response.usagePerCore.indices.contains(Int(c.id)) {
-                    return self.response.usagePerCore[Int(c.id)]
-                }
-                return i < self.usagePerCore.count ? self.usagePerCore[i] : 0
-            }
-            let sCoresList: [Double] = cores.filter({ $0.type == .super }).enumerated().compactMap { (i, c) -> Double? in
-                if self.response.usagePerCore.indices.contains(Int(c.id)) {
-                    return self.response.usagePerCore[Int(c.id)]
-                }
-                return i < self.usagePerCore.count ? self.usagePerCore[i] : 0
-            }
-            
-            if !eCoresList.isEmpty {
-                self.response.usageECores = eCoresList.reduce(0, +)/Double(eCoresList.count)
-            }
-            if !pCoresList.isEmpty {
-                self.response.usagePCores = pCoresList.reduce(0, +)/Double(pCoresList.count)
-            }
-            if !sCoresList.isEmpty {
-                self.response.usageSCores = sCoresList.reduce(0, +)/Double(sCoresList.count)
-            }
-        }
-        
+        let combine = self.hasHyperthreadingCores && !Store.shared.bool(key: "CPU_hyperhreading", defaultValue: false)
+        self.response.updateCores(samples, combiningThreads: combine, cores: self.cores ?? [])
+
         let response = self.response
         self.CPUUsageLock.unlock()
         self.callback(response)

@@ -416,10 +416,8 @@ internal class Preview: PreviewWrapper {
                 ColorValue(value.userLoad, color: self.userColor)
             ])
             
-            for (i, v) in value.usagePerCore.enumerated() {
-                if let core = self.cores.first(where: {$0.identifier?.rawValue == "\(i)" }) {
-                    core.setValue(v)
-                }
+            for core in self.cores {
+                core.update(value)
             }
             
             self.initialized = true
@@ -545,9 +543,10 @@ class CoreView: NSStackView {
         fatalError("init(coder:) has not been implemented")
     }
     
-    public func setValue(_ newValue: Double) {
-        self.valueField.stringValue = "\(Int(newValue.rounded(toPlaces: 2) * 100))%"
+    func update(_ load: CPU_Load) {
+        let newValue = load.coreUsage(Int(core.id))
+        self.valueField.stringValue = newValue.map { "\(Int($0.rounded(toPlaces: 2) * 100))%" } ?? "—"
         let color = self.core.type == .efficiency ? self.eCoresColor : self.core.type == .super ? self.sCoresColor : self.pCoresColor
-        self.bar.setValue(ColorValue(newValue, color: color))
+        self.bar.setValue(ColorValue(newValue ?? 0, color: color))
     }
 }

@@ -12,6 +12,7 @@ import Kit
 public struct CPU_Load: Codable, RemoteType, HistoryValues {
     public var totalUsage: Double = 0
     var usagePerCore: [Double] = []
+    var missingCoreIDs: Set<Int>? = nil
     var usageECores: Double? = nil
     var usagePCores: Double? = nil
     var usageSCores: Double? = nil
@@ -241,15 +242,18 @@ public class CPU: Module {
                     var clusters: [[ColorValue]] = []
                     var clustersPlain: [[ColorValue]] = []
                     
-                    if let e = value.usageECores {
+                    if value.usageECores != nil || cores.contains(where: { $0.type == .efficiency }) {
+                        let e = value.usageECores ?? 0
                         clusters.append([ColorValue(e, color: self.eCoresColor)])
                         clustersPlain.append([ColorValue(e)])
                     }
-                    if let p = value.usagePCores {
+                    if value.usagePCores != nil || cores.contains(where: { $0.type == .performance }) {
+                        let p = value.usagePCores ?? 0
                         clusters.append([ColorValue(p, color: self.pCoresColor)])
                         clustersPlain.append([ColorValue(p)])
                     }
-                    if let s = value.usageSCores {
+                    if value.usageSCores != nil || cores.contains(where: { $0.type == .super }) {
+                        let s = value.usageSCores ?? 0
                         clusters.append([ColorValue(s, color: self.sCoresColor)])
                         clustersPlain.append([ColorValue(s)])
                     }

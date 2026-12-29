@@ -210,6 +210,7 @@
 		9A97CEF6253733E400742D8F /* CPUPopup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEEFF00000000000000031 /* CPUPopup.swift */; };
 		10BEEFE00000000000000034 /* PopupRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEEFF00000000000000034 /* PopupRows.swift */; };
 		10BEEFE00000000000000033 /* CoreDistribution.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEEFF00000000000000033 /* CoreDistribution.swift */; };
+		10BEEFE00000000000000039 /* CoreUsage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEEFF00000000000000039 /* CoreUsage.swift */; };
 		10BEEFE00000000000000032 /* UsageChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEEFF00000000000000032 /* UsageChart.swift */; };
 		9A97CEFB253733F300742D8F /* settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A97CEFA253733F300742D8F /* settings.swift */; };
 		9A97CF002537340400742D8F /* config.plist in Resources */ = {isa = PBXBuildFile; fileRef = 9A97CEFF2537340400742D8F /* config.plist */; };
@@ -779,6 +780,7 @@
 		10BEEFF00000000000000043 /* SensorChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Fork/Sensors/SensorChart.swift; sourceTree = SOURCE_ROOT; };
 		10BEEFF00000000000000034 /* PopupRows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Fork/Popups/PopupRows.swift; sourceTree = SOURCE_ROOT; };
 		10BEEFF00000000000000033 /* CoreDistribution.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Fork/CPU/CoreDistribution.swift; sourceTree = SOURCE_ROOT; };
+		10BEEFF00000000000000039 /* CoreUsage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Fork/CPU/CoreUsage.swift; sourceTree = SOURCE_ROOT; };
 		10BEEFF00000000000000032 /* UsageChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Fork/CPU/UsageChart.swift; sourceTree = SOURCE_ROOT; };
 		10BEEFF00000000000000031 /* CPUPopup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Fork/CPU/CPUPopup.swift; sourceTree = SOURCE_ROOT; };
 		9A97CEFA253733F300742D8F /* settings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = settings.swift; sourceTree = "<group>"; };
@@ -1346,6 +1348,7 @@
 				9A97CEF5253733E400742D8F /* popup.swift */,
 				10BEEFF00000000000000034 /* PopupRows.swift */,
 				10BEEFF00000000000000033 /* CoreDistribution.swift */,
+				10BEEFF00000000000000039 /* CoreUsage.swift */,
 				10BEEFF00000000000000032 /* UsageChart.swift */,
 				10BEEFF00000000000000031 /* CPUPopup.swift */,
 				5C23BC0129A0102500DBA990 /* portal.swift */,
@@ -2477,6 +2480,7 @@
 				9A97CEF6253733E400742D8F /* CPUPopup.swift in Sources */,
 				10BEEFE00000000000000034 /* PopupRows.swift in Sources */,
 				10BEEFE00000000000000033 /* CoreDistribution.swift in Sources */,
+				10BEEFE00000000000000039 /* CoreUsage.swift in Sources */,
 				10BEEFE00000000000000032 /* UsageChart.swift in Sources */,
 				5C4A1F5D2F6099AA009CFEE6 /* preview.swift in Sources */,
 				5C3068732C32E83200B05EFA /* widget.swift in Sources */,
