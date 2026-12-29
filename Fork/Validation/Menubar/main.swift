@@ -9,6 +9,47 @@ func fail(_ message: String) -> Never {
     exit(1)
 }
 
+@MainActor
+func checkPerformanceControl() {
+    let input = Pipe()
+    precondition(dup2(input.fileHandleForReading.fileDescriptor, STDIN_FILENO) == STDIN_FILENO)
+    let display = MenuDisplay.shared
+    let view = NSView()
+    func send(_ commands: String) {
+        input.fileHandleForWriting.write(Data(commands.utf8))
+    }
+    func waitFor(_ condition: () -> Bool) {
+        let deadline = Date(timeIntervalSinceNow: 3)
+        while !condition() {
+            if Date() >= deadline { fail("performance control did not transition") }
+            flush()
+        }
+    }
+    func canWake() -> Bool {
+        display.wake()
+        return !display.asleep && display.pendingCount == 0
+    }
+
+    display.wake()
+    send("pause\n")
+    waitFor { display.asleep }
+    precondition(display.deferDisplay(view))
+    NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: nil)
+    precondition(!canWake() && display.asleep && display.pendingCount == 1)
+    send("check\nresume\n")
+    waitFor(canWake)
+    send("pause\n")
+    waitFor { display.asleep }
+    precondition(display.deferDisplay(view))
+    input.fileHandleForWriting.closeFile()
+    waitFor(canWake)
+}
+
+if CommandLine.arguments.dropFirst().first == "--performance-test" {
+    MainActor.assumeIsolated { checkPerformanceControl() }
+    exit(0)
+}
+
 // CombinedView can already be observing before the first widget accesses shared.
 // Run this before creating any widgets, including when every display is asleep.
 MainActor.assumeIsolated {

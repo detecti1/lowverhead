@@ -1,4 +1,11 @@
-"""Sample already-running Lowverhead and Stats on macOS. No launch or configuration changes."""
+"""Sample already-running Lowverhead and Stats on macOS. No launch or configuration changes.
+
+For paired drawing tests, start Lowverhead.app/Contents/MacOS/Lowverhead
+--performance-test directly with stdin open. Send check, pause or resume on
+separate lines between runs. Replies start with "performance-test" and report
+the override (paused), effective display state (asleep) and deferred view count
+(pending). EOF or 20 minutes ends the override. Sampling continues throughout.
+"""
 import csv
 from itertools import groupby
 import json

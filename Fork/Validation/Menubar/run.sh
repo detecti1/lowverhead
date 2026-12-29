@@ -21,5 +21,12 @@ xcrun swiftc -O -module-cache-path "$out/Modules" -F "$products" -Xcc -I"$out/so
   -Xlinker -rpath -Xlinker "$products" -module-alias StatsCPU=CPU -module-alias StatsRAM=RAM -module-alias StatsNet=Net \
   -module-alias StatsSensors=Sensors Palette.swift CPUPopupChecks.swift NetworkPopupChecks.swift SensorPopupChecks.swift main.swift -o "$bundle/MacOS/Preview"
 cd "$work"
-CFFIXED_USER_HOME="$work/home" "$bundle/MacOS/Preview" "$out/source"
+CFFIXED_USER_HOME="$work/home" "$bundle/MacOS/Preview" --performance-test > control.log
+grep -Fx 'performance-test check paused=true asleep=true pending=1' control.log
+grep -F 'performance-test resume paused=false ' control.log
+printf 'check\n' | CFFIXED_USER_HOME="$work/home" "$bundle/MacOS/Preview" "$out/source" | tee preview.log
+if grep -q '^performance-test ' preview.log; then
+  echo "Unexpected performance control during normal launch" >&2
+  exit 1
+fi
 echo "Preview: $work"
