@@ -2,17 +2,6 @@ import AppKit
 import Kit
 
 final class UsageChart: Section {
-    static let blue = tint(light: 0x3286e7, dark: 0x65b1ff)
-    static let coral = tint(light: 0xe87567, dark: 0xff9586)
-
-    private static func tint(light: Int, dark: Int) -> NSColor {
-        NSColor(name: nil) { appearance in
-            let rgb = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
-            return NSColor(srgbRed: CGFloat(rgb >> 16) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
-                           blue: CGFloat(rgb & 255) / 255, alpha: 1)
-        }
-    }
-
     private struct Sample {
         let date: Date
         let total, system: Double
@@ -24,9 +13,9 @@ final class UsageChart: Section {
     private var maximum = 1.0
     private var scale: Scale = .none
     private var fixedScale = 1.0
-    private var userColor = blue
-    private var systemColor = coral
-    private var outline = blue
+    private var userColor = NSColor.systemBlue
+    private var systemColor = NSColor.systemRed
+    private var outline = NSColor.controlAccentColor
     private var selection: Int?
     private var dragging = false
     private var start: NSTextField!

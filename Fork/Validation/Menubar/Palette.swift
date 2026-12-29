@@ -9,7 +9,7 @@ func color(_ key: String, _ fallback: SColor) -> NSColor {
     SColor.fromString(Store.shared.string(key: key, defaultValue: fallback.key)).additional as! NSColor
 }
 
-func capturePanels(_ popups: [PopupWrapper], dark: Bool, name: String) throws {
+func capturePanels(_ popups: [PopupWrapper], dark: Bool, name: String, swatches: [NSColor] = []) throws {
     let width = Constants.Popup.width
     let frame = NSRect(x: 0, y: 0, width: (width + 12) * CGFloat(popups.count), height: popups.count == 1 ? popups[0].frame.height + 6 : 423)
     let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
@@ -30,6 +30,17 @@ func capturePanels(_ popups: [PopupWrapper], dark: Bool, name: String) throws {
         view.cacheDisplay(in: frame, to: bitmap)
     }
     try bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: name + ".png"))
+    if !swatches.isEmpty {
+        view.effectiveAppearance.performAsCurrentDrawingAppearance {
+            var missing = Set(swatches.map { $0.hexString })
+            for y in 0..<bitmap.pixelsHigh where !missing.isEmpty {
+                for x in 0..<bitmap.pixelsWide {
+                    if let pixel = bitmap.colorAt(x: x, y: y) { missing.remove(pixel.hexString) }
+                }
+            }
+            if !missing.isEmpty { fail("\(name) missing colors: \(missing)") }
+        }
+    }
     for popup in popups { popup.removeFromSuperview() }
 }
 
@@ -63,7 +74,7 @@ private func panels() -> [PopupWrapper] {
 
 func checkPalette() throws {
     for module in ["CPU", "RAM", "Network"] { Store.shared.set(key: module + "_processes", value: 0) }
-    checkCPULoadDefaults()
+    try checkCPULoadDefaults()
     Store.shared.set(key: "RAM_historyExpanded", value: true)
     try capturePanels(panels(), dark: true, name: "panels-dark")
     try capturePanels(panels(), dark: false, name: "panels-light")
@@ -77,8 +88,8 @@ func checkPalette() throws {
     try checkSensorPopup()
 }
 
-private func checkCPULoadDefaults() {
-    let defaults = ["secondRed", "secondBlue", "lightGray", "lowverhead.teal",
+private func checkCPULoadDefaults() throws {
+    let defaults = ["lowverhead.cpu.system", "lowverhead.cpu.user", "lightGray", "lowverhead.teal",
                     "lowverhead.pink", "lowverhead.blue", "system"]
     func selections() -> [String] {
         let popup = StatsCPU.Popup(.CPU)
@@ -91,6 +102,28 @@ private func checkCPULoadDefaults() {
     MetricPalette.retireCPULoadPresets()
     precondition(legacy.keys.allSatisfy { !Store.shared.exist(key: $0) })
     precondition(selections() == defaults)
+
+    // Explicit choices can equal the original Stats defaults. Check the actual
+    // swatches, then restore the popup defaults through the picker and reopen.
+    let keys = ["CPU_systemColor", "CPU_userColor"]
+    for (key, color) in zip(keys, [SColor.secondRed, .secondBlue]) {
+        Store.shared.set(key: key, value: color.key)
+    }
+    let popup = StatsCPU.Popup(.CPU)
+    cpuHistory(popup)
+    flush()
+    popup.prepareForDisplay()
+    let settings = popup.settings()!
+    let controls = pickers(settings, allColors: true)
+    precondition(selections().prefix(2) == ["secondRed", "secondBlue"])
+    try capturePanels([popup], dark: false, name: "cpu-explicit", swatches: [.systemRed, .systemBlue])
+    for picker in controls.prefix(2) {
+        picker.selectItem(at: 0)
+        precondition(picker.sendAction(picker.action, to: picker.target))
+    }
+    precondition(keys.allSatisfy { !Store.shared.exist(key: $0) } && selections() == defaults)
+    try capturePanels([popup], dark: false, name: "cpu-default",
+                      swatches: [MetricPalette.cpuSystem, MetricPalette.cpuUser].map { $0.additional as! NSColor })
 }
 
 private func pickers(_ view: NSView, allColors: Bool = false) -> [NSPopUpButton] {
@@ -119,7 +152,7 @@ private func checkOverrides() throws {
     let cpuColors = pickers(views[0], allColors: true).compactMap { $0.selectedItem?.representedObject as? String }
     precondition(cpuColors == ["secondPurple", "custom", "lightGray", "lowverhead.teal", "custom", "lowverhead.blue", "secondOrange"])
     let expected = [
-        ["lowverhead.teal", "custom", "lowverhead.blue"],
+        ["secondPurple", "custom", "lowverhead.teal", "custom", "lowverhead.blue"],
         ["lowverhead.blue", "secondOrange", "lowverhead.yellow", "lowverhead.blue"],
         ["lowverhead.blue", "secondGreen"],
         ["lowverhead.blue", "monochrome"],
@@ -137,7 +170,7 @@ private func checkOverrides() throws {
         precondition(Store.shared.string(key: key, defaultValue: "") == value.key)
     }
     // Restore one color via the actual popup control and keep the other overrides.
-    let picker = pickers(views[0])[1]
+    let picker = pickers(views[0])[3]
     picker.selectItem(at: 0)
     precondition(picker.sendAction(picker.action, to: picker.target))
     precondition(Store.shared.string(key: cpuKey, defaultValue: "") == MetricPalette.performance.key)

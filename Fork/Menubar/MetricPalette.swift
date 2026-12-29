@@ -12,7 +12,22 @@ public enum MetricPalette {
     private static let yellow = SColor(key: "lowverhead.yellow", value: "Lowverhead",
                                        additional: NSColor(srgbRed: 1, green: 198/255, blue: 0, alpha: 1))
 
-    static let byKey = Dictionary(uniqueKeysWithValues: [teal, pink, blue, yellow].map { ($0.key, $0) })
+    // Popup-only choices. Restoring one removes the preference so other CPU
+    // views keep their original defaults and imported standard colors survive.
+    public static let cpuUser = SColor(key: "lowverhead.cpu.user", value: "Lowverhead",
+                                       additional: tint(light: 0x3286e7, dark: 0x65b1ff))
+    public static let cpuSystem = SColor(key: "lowverhead.cpu.system", value: "Lowverhead",
+                                         additional: tint(light: 0xe87567, dark: 0xff9586))
+
+    private static func tint(light: Int, dark: Int) -> NSColor {
+        NSColor(name: nil) { appearance in
+            let rgb = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: CGFloat(rgb >> 16) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
+                           blue: CGFloat(rgb & 255) / 255, alpha: 1)
+        }
+    }
+
+    static let byKey = Dictionary(uniqueKeysWithValues: [teal, pink, blue, yellow, cpuUser, cpuSystem].map { ($0.key, $0) })
 
     public static let efficiency = teal
     public static let performance = pink

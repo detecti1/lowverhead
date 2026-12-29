@@ -35,9 +35,9 @@ internal final class Popup: PopupWrapper {
     private var lineChartScale: Scale = .none
     private var lineChartFixedScale: Double = 1
 
-    private var systemColorState: SColor = .secondRed
+    private var systemColorState = MetricPalette.cpuSystem
     private var systemColor: NSColor { self.systemColorState.additional as? NSColor ?? NSColor.systemRed }
-    private var userColorState: SColor = .secondBlue
+    private var userColorState = MetricPalette.cpuUser
     private var userColor: NSColor { self.userColorState.additional as? NSColor ?? NSColor.systemBlue }
     private var idleColorState: SColor = .lightGray
     private var idleColor: NSColor { self.idleColorState.additional as? NSColor ?? NSColor.lightGray }
@@ -60,8 +60,8 @@ internal final class Popup: PopupWrapper {
         self.spacing = 0
         self.orientation = .vertical
 
-        self.systemColorState = SColor.fromString(Store.shared.string(key: "\(self.title)_systemColor", defaultValue: self.systemColorState.key))
-        self.userColorState = SColor.fromString(Store.shared.string(key: "\(self.title)_userColor", defaultValue: self.userColorState.key))
+        self.systemColorState = SColor.fromString(Store.shared.string(key: "\(self.title)_systemColor", defaultValue: ""), defaultValue: MetricPalette.cpuSystem)
+        self.userColorState = SColor.fromString(Store.shared.string(key: "\(self.title)_userColor", defaultValue: ""), defaultValue: MetricPalette.cpuUser)
         self.idleColorState = SColor.fromString(Store.shared.string(key: "\(self.title)_idleColor", defaultValue: self.idleColorState.key))
         self.chartColorState = SColor.fromString(Store.shared.string(key: "\(self.title)_chartColor", defaultValue: self.chartColorState.key))
         self.eCoresColorState = SColor.fromString(Store.shared.string(key: "\(self.title)_eCoresColor", defaultValue: self.eCoresColorState.key))
@@ -150,10 +150,8 @@ internal final class Popup: PopupWrapper {
     }
 
     private func updateColors() {
-        let user = userColorState.key == SColor.secondBlue.key ? UsageChart.blue : userColor
-        let system = systemColorState.key == SColor.secondRed.key ? UsageChart.coral : systemColor
-        chart?.setColors(user: user, system: system, outline: chartColor)
-        breakdown?.colors = [user, system, idleColor]
+        chart?.setColors(user: userColor, system: systemColor, outline: chartColor)
+        breakdown?.colors = [userColor, systemColor, idleColor]
         coreSection?.setColors(efficiency: eCoresColor, performance: pCoresColor, superCore: sCoresColor)
     }
 
@@ -264,12 +262,12 @@ internal final class Popup: PopupWrapper {
         view.addArrangedSubview(PreferencesSection([
             PreferencesRow(localizedString("System color"), component: self.colorSelectView(
                 action: #selector(self.toggleSystemColor),
-                items: SColor.allColors,
+                items: [MetricPalette.cpuSystem] + SColor.allColors,
                 selected: self.systemColorState.key
             )),
             PreferencesRow(localizedString("User color"), component: self.colorSelectView(
                 action: #selector(self.toggleUserColor),
-                items: SColor.allColors,
+                items: [MetricPalette.cpuUser] + SColor.allColors,
                 selected: self.userColorState.key
             )),
             PreferencesRow(localizedString("Idle color"), component: self.colorSelectView(
@@ -330,14 +328,22 @@ internal final class Popup: PopupWrapper {
     @objc private func toggleSystemColor(_ sender: NSMenuItem) {
         guard let key = sender.representedObject as? String else { return }
         self.systemColorState = SColor.fromString(key, defaultValue: self.systemColorState)
-        Store.shared.set(key: "\(self.title)_systemColor", value: self.systemColorState.key)
+        if self.systemColorState == MetricPalette.cpuSystem {
+            Store.shared.remove("\(self.title)_systemColor")
+        } else {
+            Store.shared.set(key: "\(self.title)_systemColor", value: self.systemColorState.key)
+        }
         updateColors()
     }
 
     @objc private func toggleUserColor(_ sender: NSMenuItem) {
         guard let key = sender.representedObject as? String else { return }
         self.userColorState = SColor.fromString(key, defaultValue: self.userColorState)
-        Store.shared.set(key: "\(self.title)_userColor", value: self.userColorState.key)
+        if self.userColorState == MetricPalette.cpuUser {
+            Store.shared.remove("\(self.title)_userColor")
+        } else {
+            Store.shared.set(key: "\(self.title)_userColor", value: self.userColorState.key)
+        }
         updateColors()
     }
 
