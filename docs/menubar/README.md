@@ -30,10 +30,10 @@
 
 每张图都高亮了打开弹窗的菜单栏小组件。图中使用示例数据，展开和收起状态可在任一外观下切换。
 
-[内存历史展开](memory-light.png) · [内存历史收起](memory-dark.png) · [逐核详情展开](cpu-light.png) · [逐核详情收起](cpu-dark.png)
+[内存历史展开](memory-light.png) · [内存历史收起](memory-dark.png) · [逐核详情（浅色）](cpu-light.png) · [逐核详情（深色）](cpu-dark.png)
 
 <a href="memory-dark.png"><img src="memory-dark.png" width="336" align="top" alt="RAM 饼图与内存弹窗，显示内存压力、交换用量、内存构成和进程排行"></a>
-<a href="cpu-dark.png"><img src="cpu-dark.png" width="336" align="top" alt="CPU 双柱与 CPU 弹窗，显示堆叠历史、平均负载、各类核心使用率和进程排行"></a>
+<a href="cpu-dark.png"><img src="cpu-dark.png" width="336" align="top" alt="CPU 双柱与 CPU 弹窗，显示堆叠历史、平均负载、逐核使用率、分组频率和进程排行"></a>
 
 [芯片温度分布](sensors-light.png) · [数值与单项历史](sensors-dark.png) · [网络接口展开](network-light.png) · [网络接口收起](network-dark.png)
 

@@ -10,7 +10,7 @@ Lowverhead 是一款轻量、开源的 macOS 菜单栏系统监控工具，也�
   <source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/menubar/panels-narrow-dark.png">
   <source media="(max-width: 700px)" srcset="docs/menubar/panels-narrow-light.png">
   <source media="(prefers-color-scheme: dark)" srcset="docs/menubar/panels-dark.png">
-  <img alt="Lowverhead 菜单栏小组件及对应弹窗，依次显示内存压力、CPU 使用率、CPU 和 GPU 均温、上传和下载速率" src="docs/menubar/panels-light.png">
+  <img alt="Lowverhead 菜单栏小组件及对应弹窗，依次显示内存压力、CPU 逐核使用率、CPU 和 GPU 均温、上传和下载速率" src="docs/menubar/panels-light.png">
 </picture>
 
 点击菜单栏小组件即可查看历史曲线和详细读数。上图用示例数据展示各弹窗的上半部。[查看四个完整弹窗](docs/menubar/README.md#完整弹窗)。

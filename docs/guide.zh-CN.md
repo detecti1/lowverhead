@@ -54,7 +54,7 @@ build/Lowverhead.app/Contents/MacOS/Lowverhead --collector-preflight
 
 ## CPU 弹窗
 
-[浅色预览（展开逐核详情）](menubar/cpu-light.png) · [深色预览（收起逐核详情）](menubar/cpu-dark.png)。
+[浅色预览（展开逐核详情）](menubar/cpu-light.png) · [深色预览（展开逐核详情）](menubar/cpu-dark.png)。
 
 顶部显示整机使用率、温度和全核平均频率。将指针放在 GHz 读数上可查看 MHz。历史图从下往上依次为系统和用户占用，上沿表示总使用率。图下的三项百分比持续显示当前值，另起一行显示 1、5、15 分钟平均负载。平均负载没有百分号。
 
