@@ -46,8 +46,8 @@
   },
   "Sensor 12V rail": {
     "en": "12V rail",
-    "zh-Hans": "12V 电源轨",
-    "zh-Hant": "12V 電源軌"
+    "zh-Hans": "12V 供电",
+    "zh-Hant": "12V 供電"
   },
   "Sensor DC input": {
     "en": "DC in",
@@ -56,8 +56,8 @@
   },
   "Sensor display": {
     "en": "Display",
-    "zh-Hans": "屏幕亮度",
-    "zh-Hant": "螢幕亮度"
+    "zh-Hans": "屏幕供电",
+    "zh-Hant": "螢幕供電"
   },
   "Sensor empty": {
     "en": "No sensors selected",
@@ -141,8 +141,8 @@
   },
   "CPU core distribution": {
     "en": "Cores",
-    "zh-Hans": "核心分布",
-    "zh-Hant": "核心分佈"
+    "zh-Hans": "核心",
+    "zh-Hant": "核心"
   },
   "CPU usage column": {
     "en": "Usage",
