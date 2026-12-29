@@ -176,6 +176,7 @@
 		9A46C06B266D8602001A1117 /* smc.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9ADE7038265D059000D2FBA8 /* smc.swift */; };
 		9A53EBF924EAFA5200648841 /* settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A53EBF824EAFA5200648841 /* settings.swift */; };
 		9A53EBFB24EB041E00648841 /* popup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A53EBFA24EB041E00648841 /* popup.swift */; };
+		10BEEFE00000000000000045 /* SensorPopup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEEFF00000000000000045 /* SensorPopup.swift */; };
 		10BEEFE00000000000000040 /* SensorPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEEFF00000000000000040 /* SensorPanel.swift */; };
 		10BEEFE00000000000000041 /* SensorReadings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEEFF00000000000000041 /* SensorReadings.swift */; };
 		10BEEFE00000000000000042 /* SensorControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BEEFF00000000000000042 /* SensorControls.swift */; };
@@ -774,6 +775,7 @@
 		9A97CEE82537338600742D8F /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		9A97CEF0253733D200742D8F /* readers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = readers.swift; sourceTree = "<group>"; };
 		9A97CEF5253733E400742D8F /* popup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = popup.swift; sourceTree = "<group>"; };
+		10BEEFF00000000000000045 /* SensorPopup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Fork/Sensors/SensorPopup.swift; sourceTree = SOURCE_ROOT; };
 		10BEEFF00000000000000040 /* SensorPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Fork/Sensors/SensorPanel.swift; sourceTree = SOURCE_ROOT; };
 		10BEEFF00000000000000041 /* SensorReadings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Fork/Sensors/SensorReadings.swift; sourceTree = SOURCE_ROOT; };
 		10BEEFF00000000000000042 /* SensorControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Fork/Sensors/SensorControls.swift; sourceTree = SOURCE_ROOT; };
@@ -1452,6 +1454,7 @@
 			children = (
 				9AE29AF1249A50CD0071B02D /* main.swift */,
 				9AE29AF9249A53780071B02D /* readers.swift */,
+				10BEEFF00000000000000045 /* SensorPopup.swift */,
 				10BEEFF00000000000000040 /* SensorPanel.swift */,
 				10BEEFF00000000000000041 /* SensorReadings.swift */,
 				10BEEFF00000000000000042 /* SensorControls.swift */,
@@ -2535,6 +2538,7 @@
 				5E024E9A30DC4FEB004399FD /* preview.swift in Sources */,
 				9AE29AFB249A53DC0071B02D /* readers.swift in Sources */,
 				9AE29AFC249A53DC0071B02D /* values.swift in Sources */,
+				10BEEFE00000000000000045 /* SensorPopup.swift in Sources */,
 				10BEEFE00000000000000040 /* SensorPanel.swift in Sources */,
 				10BEEFE00000000000000041 /* SensorReadings.swift in Sources */,
 				10BEEFE00000000000000042 /* SensorControls.swift in Sources */,

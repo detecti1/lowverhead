@@ -387,9 +387,9 @@ func checkCPUAndSensorReplay() {
           source.value?.sensors.first?.value == 12 else { fail("Sensor replay fixture") }
     func verifySensors(_ count: Int) {
         flush()
-        guard let charts = state.descendant("popupView", "chartHistory") as? [String: LineChartData],
+        guard let popup = state.descendant("popupView") as? StatsSensors.Popup,
               let readings = state.descendant("previewView", "readings") as? [String: SensorReading],
-              (charts["PSTR"]?.snapshot().compactMap { $0 }.count ?? 0) == count,
+              (popup.sensorContent.histories["PSTR"]?.snapshot().compactMap { $0 }.count ?? 0) == count,
               (readings["PSTR"]?.history.snapshot().compactMap { $0 }.count ?? 0) == count else {
             fail("Sensor history counted the wrong number of live samples (expected \(count))")
         }

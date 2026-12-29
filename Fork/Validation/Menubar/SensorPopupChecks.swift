@@ -58,7 +58,8 @@ func checkSensorPopup() throws {
     store.set(key: "temperature_units", value: "celsius")
     let popup = StatsSensors.Popup()
     let sample = sensorSample(0)
-    let date = Date()
+    // Fix chart spacing and the inspection timestamp across validation runs.
+    let date = Date(timeIntervalSinceReferenceDate: 12 * 3600)
     popup.setup(sample)
     for offset in -119...0 { popup.usageCallback(sensorSample(offset), at: date.addingTimeInterval(Double(offset))) }
     flush()
@@ -114,7 +115,7 @@ func checkSensorPopup() throws {
             changed[i] = sensor
         }
     }
-    popup.usageCallback(changed)
+    popup.usageCallback(changed, at: date.addingTimeInterval(1))
     flush()
     popup.appear()
     guard popup.frame.height == expanded, button("RAM Power").accessibilityValue() as? String == "—",
@@ -136,8 +137,20 @@ func checkSensorPopup() throws {
     guard popup.frame.height == expanded, panel().layout.groups[0].1[5].number == 7, button("Tp0g").value == "200.1"
     else { fail("Sensor replay, hidden key or disclosure persistence") }
     try capturePanels([popup], dark: true, name: "sensors-rpm")
+
+    popup.releaseContent()
+    var next = changed
+    guard let hidden = next.firstIndex(where: { $0.key == "Tp0d" }) else { fail("Missing hidden sensor") }
+    next[hidden].value = 54.25
+    popup.usageCallback(next, at: date.addingTimeInterval(2))
+    flush()
+    let points = popup.sensorContent.histories["Tp0d"]?.snapshot().compactMap { $0?.value }
+    guard popup.arrangedSubviews.isEmpty, points?.count == 120, points?.last == 54.25 / 100
+    else { fail("Hidden sensor history stopped while the popup was closed") }
+    popup.prepareForDisplay()
     popup.setup(changed.filter { $0.key == "Fastest fan" })
-    guard labels(panel()).contains("0 RPM") else { fail("Fastest fan only") }
+    guard labels(panel()).contains("0 RPM"), popup.sensorContent.histories.isEmpty
+    else { fail("Removed sensors retained their histories in a fan-only catalog") }
     popup.setup(changed.filter { $0.key == "F0Ac" })
     guard labels(panel()).contains("3000 RPM") else { fail("Single fan") }
     popup.setup([])

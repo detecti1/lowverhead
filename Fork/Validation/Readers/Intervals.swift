@@ -96,11 +96,11 @@ func checkIntervals() {
         popup.usageCallback([sensor])
     }
     RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
-    let histories = Mirror(reflecting: popup).descendant("chartHistory") as? [String: LineChartData]
-    if histories?[power.key]?.snapshot().compactMap({ $0?.value }) != [0.025] {
+    let histories = popup.sensorContent.histories
+    if histories[power.key]?.snapshot().compactMap({ $0?.value }) != [0.025] {
         errors.append("missing power recorded as zero or stale value")
     }
-    let points = histories?[sensor.key]?.snapshot().compactMap { $0?.value }
+    let points = histories[sensor.key]?.snapshot().compactMap { $0?.value }
     if points?.count != 120 || points?.last != sensor.value/100 {
         errors.append("closed popup stopped recording history")
     }
