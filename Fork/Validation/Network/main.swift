@@ -117,6 +117,8 @@ let saved = Network_Usage(total: Bandwidth(upload: 12, download: 34),
                           laddr: Network_addr(v4: "127.0.0.1"), raddr: Network_addr(v4: "192.0.2.1"))
 DB.shared.insert(key: "Network@UsageReader", value: saved)
 let usage = UsageReader(.network)
+check(usage.value?.historyValues.isEmpty == true && usage.usage.historyValues.isEmpty,
+      "Restoring interface totals created a sample before the first read")
 check(usage.value?.raddr.v4 == nil && usage.usage.raddr.v4 == nil && usage.usage.laddr.v4 == "127.0.0.1")
 check(usage.usage.total.download == 34)
 // The isolated bundle has no signing pin. Process mode must not run nettop
@@ -126,7 +128,7 @@ store.set(key: "Network_reader", value: "process")
 var replay: Network_Usage?
 let restored = UsageReader(.network) { value in
     guard var value else { return }
-    value.resetBandwidth()
+    value.resetBandwidth(cached: true)
     replay = value
 }
 check(replay?.historyValues.isEmpty == true, "Saved process counters yielded a zero on launch")

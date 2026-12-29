@@ -255,7 +255,7 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
         
         if var usage = self.value {
             usage.raddr = Network_addr()
-            usage.resetBandwidth()
+            usage.resetBandwidth(cached: true)
             self.value = usage
             self.usage = usage
         }
