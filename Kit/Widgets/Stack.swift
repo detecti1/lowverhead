@@ -30,7 +30,7 @@ public struct Stack_t: KeyValue_p {
 
 public class StackWidget: WidgetWrapper {
     private let styleOption: MenubarStyle?
-    private var temperatureLabels: TemperatureLabels = .none
+    var temperatureLabels: TemperatureLabels = .none
     private var temperaturePeak: CGFloat = 0
     private var modeState: StackMode = .auto
     private var fixedSizeState: Bool = false
@@ -75,10 +75,7 @@ public class StackWidget: WidgetWrapper {
         ))
         
         if !preview {
-            if title == "Sensors" {
-                let saved = Store.shared.string(key: TemperatureLabels.preference, defaultValue: TemperatureLabels.none.rawValue)
-                self.temperatureLabels = TemperatureLabels(rawValue: saved) ?? .none
-            }
+            if title == "Sensors" { temperatureLabels = .saved }
             self.modeState = StackMode(rawValue: Store.shared.string(key: "\(self.title)_\(self.type.rawValue)_mode", defaultValue: self.modeState.rawValue)) ?? .auto
             if !self.fitToContent {
                 self.fixedSizeState = Store.shared.bool(key: "\(self.title)_\(self.type.rawValue)_size", defaultValue: self.fixedSizeState)
@@ -331,15 +328,7 @@ public class StackWidget: WidgetWrapper {
                 selected: self.alignmentState
             ))
         ]
-        if title == "Sensors" {
-            let labels = NSPopUpButton()
-            labels.addItems(withTitles: TemperatureLabels.allCases.map(\.title))
-            labels.selectItem(withTitle: temperatureLabels.title)
-            labels.identifier = NSUserInterfaceItemIdentifier(TemperatureLabels.preference)
-            labels.target = self
-            labels.action = #selector(changeTemperatureLabels)
-            rows.insert(PreferencesRow(localizedString("Sensor average labels"), component: labels), at: 1)
-        }
+        if title == "Sensors" { rows.insert(temperatureLabelRow(), at: 1) }
         if !self.fitToContent {
             rows.append(PreferencesRow(localizedString("Static width"), component: self.switchView(
                 action: #selector(self.toggleSize),
@@ -353,12 +342,6 @@ public class StackWidget: WidgetWrapper {
         return view
     }
     
-    @objc private func changeTemperatureLabels(_ sender: NSPopUpButton) {
-        temperatureLabels = TemperatureLabels.allCases[sender.indexOfSelectedItem]
-        Store.shared.set(key: TemperatureLabels.preference, value: temperatureLabels.rawValue)
-        redraw()
-    }
-
     @objc private func changeDisplayMode(_ sender: NSMenuItem) {
         guard let key = sender.representedObject as? String else { return }
         self.queue.sync {

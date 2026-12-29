@@ -13,6 +13,10 @@ enum TemperatureLabels: String, CaseIterable {
         }
     }
 
+    static var saved: Self {
+        Self(rawValue: Store.shared.string(key: preference, defaultValue: Self.none.rawValue)) ?? .none
+    }
+
     static func isPair(_ items: [Stack_t]) -> Bool {
         guard items.count == 2 else { return false }
         let a = items[0].key, b = items[1].key
@@ -53,6 +57,24 @@ enum TemperatureLabels: String, CaseIterable {
             drawn = true
         }
         return drawn ? width + 1 : 0
+    }
+}
+
+extension StackWidget {
+    func temperatureLabelRow() -> PreferencesRow {
+        let labels = NSPopUpButton()
+        labels.addItems(withTitles: TemperatureLabels.allCases.map(\.title))
+        labels.selectItem(withTitle: temperatureLabels.title)
+        labels.identifier = NSUserInterfaceItemIdentifier(TemperatureLabels.preference)
+        labels.target = self
+        labels.action = #selector(changeTemperatureLabels)
+        return PreferencesRow(localizedString("Sensor average labels"), component: labels)
+    }
+
+    @objc private func changeTemperatureLabels(_ sender: NSPopUpButton) {
+        temperatureLabels = TemperatureLabels.allCases[sender.indexOfSelectedItem]
+        Store.shared.set(key: TemperatureLabels.preference, value: temperatureLabels.rawValue)
+        redraw()
     }
 }
 
