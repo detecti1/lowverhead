@@ -9,6 +9,15 @@ public enum ReaderIntervalDefaults {
 }
 
 extension Store {
+    public func applyFreshDefaults() {
+        // A successful import skips the wizard. Reinstalling the service can also
+        // reach first-run setup with an existing profile.
+        guard !exist(key: "setupProcess"), !exist(key: "runAtLoginInitialized") else { return }
+        applyFreshMenubarStyles()
+        let combined = "RAM_combinedProcesses"
+        if !exist(key: combined) { set(key: combined, value: true) }
+    }
+
     // File imports may originate from Stats. They cannot grant consent, transfer
     // credentials, change a fan mode, or skip local setup.
     static func portablePreferences(_ values: [String: Any]) -> [String: Any] {

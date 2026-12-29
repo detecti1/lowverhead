@@ -72,6 +72,8 @@ build/Lowverhead.app/Contents/MacOS/Lowverhead --collector-preflight
 
 分段条按 App、联动、压缩和可用内存排列。展开进程排行下方的「历史记录」，单击「占用」「压力」或「交换」即可切换图表。交换活动图上半部为换出，下半部为换入。弹窗会记住展开状态和所选指标，折叠后仍保留采样历史。
 
+全新配置默认开启「内存 → 合并进程」。排行将 macOS 归到同一应用的相关进程合计为一行。关闭后可以逐个查看进程的内存占用。升级或导入设置时保留原有选择。
+
 ## 网络弹窗
 
 [浅色预览（展开接口）](menubar/network-light.png) · [深色预览（收起接口）](menubar/network-dark.png)。

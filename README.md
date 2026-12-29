@@ -46,7 +46,7 @@ CPU time and wakeups include reaped child processes. Instructions, cycles and es
 
 Lowverhead and Stats can run side by side with separate settings and history. A one-time import copies preferences, excluding accounts and network permissions.
 
-**Start fresh** enables Lowverhead styles for four menu bar widgets. Importing or upgrading preserves your existing style choices.
+**Start fresh** enables Lowverhead styles for four menu bar widgets and turns on **Combined processes** in the RAM settings. The memory ranking groups related processes by app. Importing or upgrading preserves your existing choices.
 
 The [Stats feature overview](https://github.com/exelban/stats/blob/v3.1.6/README.md#features) covers shared modules. Three differences matter when switching.
 

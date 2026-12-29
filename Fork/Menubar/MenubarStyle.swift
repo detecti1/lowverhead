@@ -9,10 +9,7 @@ private func styleKey(_ module: String, _ type: widget_t) -> String {
 }
 
 extension Store {
-    public func applyFreshMenubarStyles() {
-        // A successful Stats import skips the wizard. Reinstalling the service can also
-        // reach first-run setup with an existing profile that has no style keys.
-        guard !exist(key: "setupProcess"), !exist(key: "runAtLoginInitialized") else { return }
+    func applyFreshMenubarStyles() {
         for (module, type) in styledWidgets {
             let key = styleKey(module, type)
             if !exist(key: key) { set(key: key, value: true) }
