@@ -351,10 +351,23 @@ func checkMenuSpacing() throws {
     }
     network.setValue(input: 10_000, output: 7_000)
     readings("54°", "53°")
-    _ = try capture("menu-spacing", items: strip, dark: true, gap: 16)
+    let original = try capture("menu-spacing", items: strip, dark: true, gap: 16)
     checkInkBounds(temperatures)
     checkInkBounds(network)
     let initial = strip.map { $0.frame.width }
+    let settings = ram.settings()
+    func labelSwitch(_ view: NSView) -> NSSwitch? {
+        if let control = view as? NSSwitch, control.target === ram { return control }
+        return view.subviews.lazy.compactMap(labelSwitch).first
+    }
+    guard let toggle = labelSwitch(settings), toggle.state == .on else { fail("Missing RAM label toggle") }
+    toggle.performClick(nil)
+    flush()
+    guard ram.frame.width < initial[0] else { fail("Hidden RAM label still reserves space") }
+    toggle.performClick(nil)
+    flush()
+    let toggled = try capture("menu-label-restored", items: strip, dark: true, gap: 16)
+    guard toggled == original else { fail("RAM label differs from initial layout after a round trip") }
     _ = try capture("menu-reordered", items: [network, temperatures, ram, cpu], dark: false, gap: 16)
     precondition(strip.map { $0.frame.width } == initial)
     readings("100°", "89°")

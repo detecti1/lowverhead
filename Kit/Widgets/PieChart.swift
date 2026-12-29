@@ -76,8 +76,10 @@ public class PieChart: WidgetWrapper {
         fatalError("init(coder:) has not been implemented")
     }
     
+    private var chartOffset: CGFloat { labelState ? 8 + Constants.Widget.spacing : 0 }
+
     private func draw() {
-        let x: CGFloat = self.labelState ? 8 + Constants.Widget.spacing : 0
+        let x = chartOffset
         
         self.labelView = WidgetLabelView(self.title, height: self.frame.height)
         self.labelView!.isHidden = !self.labelState
@@ -145,10 +147,10 @@ public class PieChart: WidgetWrapper {
         self.labelState = controlState(sender)
         Store.shared.set(key: "\(self.title)_\(self.type.rawValue)_label", value: self.labelState)
         
-        let x = self.labelState ? 6 + Constants.Widget.spacing : 0
+        let x = chartOffset
         self.labelView!.isHidden = !self.labelState
         self.chart.setFrameOrigin(NSPoint(x: x, y: 0))
-        self.setWidth(self.labelState ? self.size+x : self.size)
+        self.setWidth(self.size + x)
     }
     
     @objc private func toggleMonochrome(_ sender: NSControl) {
