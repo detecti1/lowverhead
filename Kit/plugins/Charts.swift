@@ -592,9 +592,6 @@ public class LineChartView: ChartView {
         if !self.minMaxLabel.isHidden {
             self.minMaxLabel.stringValue = toolTipFunc?(DoubleValue(maxValue)) ?? "\(Int(maxValue.rounded(toPlaces: 2) * 100))\(suffix)"
             self.minMaxLabel.textColor = self.isDarkMode ? .white : .textColor
-            if self.minMaxLabel.drawsBackground {
-                self.minMaxLabel.backgroundColor = NSColor(white: self.isDarkMode ? 0.15 : 1, alpha: 0.8)
-            }
             self.minMaxLabel.sizeToFit()
             let y = flipY ? xLegendHeight : height + xLegendHeight - self.minMaxLabel.frame.height
             self.minMaxLabel.setFrameOrigin(NSPoint(x: 0, y: y))
@@ -842,6 +839,10 @@ public class LineChartView: ChartView {
     
     fileprivate func styleDirectionLabel() {
         minMaxLabel.font = .monospacedDigitSystemFont(ofSize: 10, weight: .regular)
+        minMaxLabel.backgroundColor = NSColor(name: nil) { appearance in
+            let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            return NSColor(white: dark ? 0.15 : 1, alpha: 0.8)
+        }
         minMaxLabel.drawsBackground = true
     }
 
