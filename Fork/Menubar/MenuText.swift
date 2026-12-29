@@ -1,5 +1,41 @@
 import AppKit
 
+enum TemperatureLabels: String, CaseIterable {
+    case none, short, full
+
+    static let preference = "Lowverhead.Sensors.temperatureLabels"
+
+    var title: String {
+        switch self {
+        case .none: return localizedString("None")
+        case .short: return "C / G"
+        case .full: return "CPU / GPU"
+        }
+    }
+
+    // The two averages can be reordered or paired with unrelated sensors.
+    func draw(top: String, bottom: String?, x: CGFloat, height: CGFloat) -> CGFloat {
+        guard self != .none else { return 0 }
+        let width: CGFloat = self == .short ? 8 : 21
+        var drawn = false
+        for (index, key) in [top, bottom].enumerated() {
+            let label: String
+            switch key {
+            case "Average CPU": label = self == .short ? "C" : "CPU"
+            case "Average GPU": label = self == .short ? "G" : "GPU"
+            default: continue
+            }
+            let text = NSAttributedString(string: label, attributes: [
+                .font: NSFont.systemFont(ofSize: 9),
+                .foregroundColor: NSColor.textColor.withAlphaComponent(0.85)
+            ])
+            MenuText.draw(text, x: x, width: width, height: height, top: index == 0)
+            drawn = true
+        }
+        return drawn ? width + 1 : 0
+    }
+}
+
 enum MenuText {
     static let font = NSFont.systemFont(ofSize: 10, weight: .regular)
     static let digits = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular)

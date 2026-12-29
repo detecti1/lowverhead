@@ -246,6 +246,53 @@ func checkFirstRunStyles() {
     print("Menu bar styles passed existing, imported, fresh and saved choices")
 }
 
+func checkTemperatureLabels() throws {
+    let store = Store.shared
+    let keys = [TemperatureLabels.preference, "Sensors_sensors_monospacedFont", "Sensors_sensors_alignment",
+                "stack_Average CPU_index", "stack_Average GPU_index"]
+    defer { keys.forEach { store.remove($0) } }
+    store.set(key: keys[1], value: true)
+    store.set(key: keys[2], value: "right")
+    let rows = [Stack_t(key: "Average CPU", value: "39°"), Stack_t(key: "Average GPU", value: "38°")]
+    func selector(_ view: NSView) -> NSPopUpButton? {
+        if view.identifier?.rawValue == TemperatureLabels.preference { return view as? NSPopUpButton }
+        return view.subviews.lazy.compactMap(selector).first
+    }
+    let stack = StackWidget(title: "Sensors", config: nil)
+    let settings = stack.settings()
+    guard let button = selector(settings), button.indexOfSelectedItem == 0,
+          selector(StackWidget(title: "Clock", config: nil).settings()) == nil else { fail("Sensor label preferences") }
+    let speed = SpeedWidget(title: "Network", config: nil)
+    speed.setValue(input: 38_000, output: 39_000)
+    func snapshot(_ name: String, _ widget: StackWidget, _ readings: [Stack_t]) throws -> Data {
+        widget.setValues(readings)
+        flush()
+        return try capture("sensors-labels-" + name, items: [widget, speed], dark: true)
+    }
+    _ = try snapshot("none", stack, rows)
+    let plain = stack.frame.width
+    for index in [1, 2] {
+        button.selectItem(at: index)
+        precondition(button.sendAction(button.action!, to: button.target))
+        let result = try snapshot(String(index), stack, rows)
+        let width = stack.frame.width
+        precondition(width > plain)
+        let restored = StackWidget(title: "Sensors", config: nil)
+        let persisted = try snapshot("restored", restored, rows)
+        precondition(result == persisted)
+        // Peak widths persist for the life of the widget. Exercise growth on the second instance.
+        _ = try snapshot("three-digits", restored, [Stack_t(key: "Average CPU", value: "100°"), rows[1]])
+        precondition(restored.frame.width >= width)
+        _ = try snapshot("after-peak", restored, rows)
+        precondition(restored.frame.width >= width)
+        _ = try snapshot("other", stack, [Stack_t(key: "TW0P", value: "39°"), Stack_t(key: "TH0x", value: "38°")])
+        precondition(stack.frame.width == plain)
+    }
+    store.set(key: keys[3], value: 1)
+    store.set(key: keys[4], value: 0)
+    _ = try snapshot("reordered", stack, rows)
+}
+
 checkFirstRunStyles()
 let items = widgets()
 update(items)
@@ -266,6 +313,7 @@ update(restored)
 let persisted = try capture("persisted", items: restored, dark: true)
 precondition(styled == persisted)
 try checkPalette()
+try checkTemperatureLabels()
 Store.shared.set(key: "Network_speedUnit", value: SizeUnit.KB.key)
 update(restored, low: true)
 let long = try capture("long", items: restored, dark: true)

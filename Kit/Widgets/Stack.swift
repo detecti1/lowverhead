@@ -30,6 +30,7 @@ public struct Stack_t: KeyValue_p {
 
 public class StackWidget: WidgetWrapper {
     private let styleOption: MenubarStyle?
+    private var temperatureLabels: TemperatureLabels = .none
     private var modeState: StackMode = .auto
     private var fixedSizeState: Bool = false
     private var monospacedFontState: Bool = false
@@ -73,6 +74,10 @@ public class StackWidget: WidgetWrapper {
         ))
         
         if !preview {
+            if title == "Sensors" {
+                let saved = Store.shared.string(key: TemperatureLabels.preference, defaultValue: TemperatureLabels.none.rawValue)
+                self.temperatureLabels = TemperatureLabels(rawValue: saved) ?? .none
+            }
             self.modeState = StackMode(rawValue: Store.shared.string(key: "\(self.title)_\(self.type.rawValue)_mode", defaultValue: self.modeState.rawValue)) ?? .auto
             if !self.fitToContent {
                 self.fixedSizeState = Store.shared.bool(key: "\(self.title)_\(self.type.rawValue)_size", defaultValue: self.fixedSizeState)
@@ -197,6 +202,8 @@ public class StackWidget: WidgetWrapper {
     }
     
     private func drawTwoRows(_ x: CGFloat, _ topElement: Stack_t, _ bottomElement: Stack_t?) -> CGFloat {
+        let labelWidth = temperatureLabels.draw(top: topElement.key, bottom: bottomElement?.key, x: x, height: frame.height)
+        let x = x + labelWidth
         let rowHeight: CGFloat = self.frame.height / 2
         var monospacedFontState: Bool = false
         var fixedSizeState: Bool = false
@@ -235,14 +242,14 @@ public class StackWidget: WidgetWrapper {
         if compact {
             MenuText.draw(top.string, x: x, width: width, height: self.frame.height, top: true)
             if let bottom { MenuText.draw(bottom.string, x: x, width: width, height: self.frame.height, top: false) }
-            return width
+            return labelWidth + width
         }
         top.string.draw(with: CGRect(x: x, y: rowHeight+1, width: width, height: rowHeight))
         if let bottom {
             bottom.string.draw(with: CGRect(x: x, y: 1, width: width, height: rowHeight))
         }
         
-        return width
+        return labelWidth + width
     }
     
     private func columnWidth(_ textWidth: CGFloat, key: String, minimumTextWidth: CGFloat = 0) -> CGFloat {
@@ -310,6 +317,15 @@ public class StackWidget: WidgetWrapper {
                 selected: self.alignmentState
             ))
         ]
+        if title == "Sensors" {
+            let labels = NSPopUpButton()
+            labels.addItems(withTitles: TemperatureLabels.allCases.map(\.title))
+            labels.selectItem(withTitle: temperatureLabels.title)
+            labels.identifier = NSUserInterfaceItemIdentifier(TemperatureLabels.preference)
+            labels.target = self
+            labels.action = #selector(changeTemperatureLabels)
+            rows.insert(PreferencesRow(localizedString("Sensor average labels"), component: labels), at: 1)
+        }
         if !self.fitToContent {
             rows.append(PreferencesRow(localizedString("Static width"), component: self.switchView(
                 action: #selector(self.toggleSize),
@@ -323,6 +339,12 @@ public class StackWidget: WidgetWrapper {
         return view
     }
     
+    @objc private func changeTemperatureLabels(_ sender: NSPopUpButton) {
+        temperatureLabels = TemperatureLabels.allCases[sender.indexOfSelectedItem]
+        Store.shared.set(key: TemperatureLabels.preference, value: temperatureLabels.rawValue)
+        redraw()
+    }
+
     @objc private func changeDisplayMode(_ sender: NSMenuItem) {
         guard let key = sender.representedObject as? String else { return }
         self.queue.sync {

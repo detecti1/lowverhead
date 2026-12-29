@@ -1,4 +1,9 @@
 {
+  "Sensor average labels": {
+    "en": "Mean temperature labels (two rows)",
+    "zh-Hans": "均温标签（双行）",
+    "zh-Hant": "均溫標籤（雙行）"
+  },
   "CPU core distribution": {
     "en": "Cores",
     "zh-Hans": "核心分布",
