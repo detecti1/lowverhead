@@ -117,6 +117,11 @@ func checkCPUPopup() throws {
     popup.prepareForDisplay()
     refresh()
     guard popup.frame.height == compact, text("132.6%") != nil else { fail("CPU quick reopen") }
+    let toggle = disclosure()
+    guard let section = toggle.superview, toggle.frame.midY == section.bounds.midY else {
+        fail("Collapsed core header is off center")
+    }
+    try capturePanels([popup], dark: false, name: "cpu-compact-light")
     try capturePanels([popup], dark: true, name: "cpu-compact")
     disclosure().performClick(nil)
     refresh()

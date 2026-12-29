@@ -71,7 +71,9 @@ final class CoreDistribution: Section {
         detail.stringValue = ""
         summary.isHidden = expanded
         for row in groups { row.isHidden = !expanded }
-        _ = setHeight(groups.isEmpty ? 0 : 39 + (expanded ? CGFloat(groups.count) * 29 : 0))
+        // Only the expanded rows need the extra space below the last group.
+        let height = expanded ? 39 + CGFloat(groups.count) * 29 : 2 * disclosure.frame.midY
+        _ = setHeight(groups.isEmpty ? 0 : height)
     }
 
     func setColors(efficiency: NSColor, performance: NSColor, superCore: NSColor) {
