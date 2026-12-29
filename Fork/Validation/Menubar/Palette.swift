@@ -74,6 +74,7 @@ func checkPalette() throws {
     try checkMemoryPopup()
     try checkNetworkPopup()
     try checkCPUPopup()
+    try checkSensorPopup()
 }
 
 private func checkCPULoadDefaults() {

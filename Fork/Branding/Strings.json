@@ -1,4 +1,139 @@
 {
+  "Sensor mean": {
+    "en": "%0 avg",
+    "zh-Hans": "%0 均温",
+    "zh-Hant": "%0 均溫"
+  },
+  "Sensor peak": {
+    "en": "%0 max",
+    "zh-Hans": "%0 最高温",
+    "zh-Hant": "%0 最高溫"
+  },
+  "Sensor high value": {
+    "en": "Max %0",
+    "zh-Hans": "最高 %0",
+    "zh-Hant": "最高 %0"
+  },
+  "Sensor memory": {
+    "en": "Memory",
+    "zh-Hans": "内存",
+    "zh-Hant": "記憶體"
+  },
+  "Sensor system power": {
+    "en": "System power",
+    "zh-Hans": "系统总功率",
+    "zh-Hant": "系統總功率"
+  },
+  "Sensor average power": {
+    "en": "Average",
+    "zh-Hans": "平均功率",
+    "zh-Hant": "平均功率"
+  },
+  "Sensor consumption": {
+    "en": "Energy",
+    "zh-Hans": "累计耗电",
+    "zh-Hant": "累計耗電"
+  },
+  "Sensor left airflow": {
+    "en": "Air left",
+    "zh-Hans": "左风道",
+    "zh-Hant": "左風道"
+  },
+  "Sensor right airflow": {
+    "en": "Air right",
+    "zh-Hans": "右风道",
+    "zh-Hant": "右風道"
+  },
+  "Sensor 12V rail": {
+    "en": "12V rail",
+    "zh-Hans": "12V 电源轨",
+    "zh-Hant": "12V 電源軌"
+  },
+  "Sensor DC input": {
+    "en": "DC in",
+    "zh-Hans": "直流输入",
+    "zh-Hant": "直流輸入"
+  },
+  "Sensor display": {
+    "en": "Display",
+    "zh-Hans": "屏幕亮度",
+    "zh-Hant": "螢幕亮度"
+  },
+  "Sensor empty": {
+    "en": "No sensors selected",
+    "zh-Hans": "没有可显示的传感器",
+    "zh-Hant": "沒有可顯示的感測器"
+  },
+  "Sensor no history": {
+    "en": "No samples yet",
+    "zh-Hans": "暂无历史读数",
+    "zh-Hant": "暫無歷史讀數"
+  },
+  "Sensor other temperatures": {
+    "en": "Other temperatures",
+    "zh-Hans": "其他温度",
+    "zh-Hant": "其他溫度"
+  },
+  "Sensor electrical": {
+    "en": "Voltage and current",
+    "zh-Hans": "电压与电流",
+    "zh-Hant": "電壓與電流"
+  },
+  "Sensor distribution": {
+    "en": "Map",
+    "zh-Hans": "分布",
+    "zh-Hant": "分佈"
+  },
+  "Sensor numbers": {
+    "en": "Values",
+    "zh-Hans": "数值",
+    "zh-Hant": "數值"
+  },
+  "Sensor chip temperatures": {
+    "en": "Chip temperatures",
+    "zh-Hans": "芯片温度",
+    "zh-Hant": "晶片溫度"
+  },
+  "Sensor fastest": {
+    "en": "Fastest fan",
+    "zh-Hans": "最高转速",
+    "zh-Hant": "最高轉速"
+  },
+  "Sensor left": {
+    "en": "Left",
+    "zh-Hans": "左",
+    "zh-Hant": "左"
+  },
+  "Sensor right": {
+    "en": "Right",
+    "zh-Hans": "右",
+    "zh-Hant": "右"
+  },
+  "Sensor power and energy": {
+    "en": "Power and energy",
+    "zh-Hans": "功率与能耗",
+    "zh-Hant": "功率與能耗"
+  },
+  "Sensor items": {
+    "en": "%0",
+    "zh-Hans": "%0 项",
+    "zh-Hant": "%0 項"
+  },
+  "Sensor more items": {
+    "en": "+%0",
+    "zh-Hans": "另有 %0 项",
+    "zh-Hant": "另有 %0 項"
+  },
+  "Sensor numbered values": {
+    "en": "No. · Temperature (%0)",
+    "zh-Hans": "编号 · 温度 (%0)",
+    "zh-Hant": "編號 · 溫度 (%0)"
+  },
+  "Sensor group high": {
+    "en": "Group max",
+    "zh-Hans": "组内最高",
+    "zh-Hant": "組內最高"
+  },
   "Sensor average labels": {
     "en": "Mean temperature labels (two rows)",
     "zh-Hans": "均温标签（双行）",

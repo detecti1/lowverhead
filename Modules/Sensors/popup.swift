@@ -13,21 +13,22 @@ import Cocoa
 import Kit
 
 internal class Popup: PopupWrapper {
-    private var list: [String: NSView] = [:]
+    private var panel: SensorPanel?
     private var chartHistory: [String: LineChartData] = [:]
     
     private var unknownSensorsState: Bool { Store.shared.bool(key: "Sensors_unknown", defaultValue: false) }
-    private var fanValueState: FanValue = .percentage
+    private var fanValueState: FanValue {
+        FanValue(rawValue: Store.shared.string(key: "Sensors_popup_fanValue", defaultValue: FanValue.percentage.rawValue)) ?? .percentage
+    }
     
     private var sensors: [Sensor_p] = []
     private let settingsView: NSStackView = NSStackView()
     private var settingsLoaded: Bool = false
-    private let sensorsCache = PopupCache<[Sensor_p]>()
+    private var latest: [Sensor_p] = []
+    private var pending = false
     
     public init() {
         super.init(ModuleType.sensors, frame: NSRect( x: 0, y: 0, width: Constants.Popup.width, height: 0))
-        
-        self.fanValueState = FanValue(rawValue: Store.shared.string(key: "Sensors_popup_fanValue", defaultValue: self.fanValueState.rawValue)) ?? .percentage
         
         self.orientation = .vertical
         self.spacing = 0
@@ -62,118 +63,54 @@ internal class Popup: PopupWrapper {
     }
     
     public override func unloadContent() {
-        self.list.removeAll()
+        self.panel = nil
     }
     
     internal func setup(_ values: [Sensor_p]? = nil, reload: Bool = false) {
         guard let values = reload ? self.sensors : values else { return }
-        let fans = values.filter({ $0.type == .fan && $0.popupState })
         if !reload {
             self.sensors = values
+            self.latest = values
             let keys = Set(values.map { $0.key })
             self.chartHistory = self.chartHistory.filter { keys.contains($0.key) }
             if self.settingsLoaded { self.loadSettings() }
         }
         guard self.contentLoaded else { return }
-        self.list.removeAll()
-        var sensors = values
-        if !self.unknownSensorsState {
-            sensors = sensors.filter({ $0.group != .unknown })
+        panel?.removeFromSuperview()
+        let unknown = self.unknownSensorsState
+        let visible = values.filter { (unknown || $0.group != .unknown) && $0.popupState }
+        for sensor in visible where sensor.type != .fan && chartHistory[sensor.key] == nil {
+            chartHistory[sensor.key] = LineChartData(capacity: 120)
         }
-        
-        self.subviews.forEach({ $0.removeFromSuperview() })
-        
-        if !fans.isEmpty {
-            let separator = SeparatorView(label: localizedString("Fans"))
-            separator.widthAnchor.constraint(equalToConstant: Constants.Popup.width).isActive = true
-            self.addArrangedSubview(separator)
-            
-            let container = NSStackView()
-            container.orientation = .vertical
-            container.spacing = Constants.Popup.spacing
-            
-            fans.forEach { (f: Sensor_p) in
-                if let fan = f as? Fan {
-                    let sensor = FanSpeedView(fan, width: Constants.Popup.width, format: self.fanValueState)
-                    self.list[fan.key] = sensor
-                    container.addArrangedSubview(sensor)
-                }
-            }
-            
-            self.addArrangedSubview(container)
-        }
-        
-        var types: [SensorType] = []
-        sensors.forEach { (s: Sensor_p) in
-            if !types.contains(s.type) {
-                types.append(s.type)
-            }
-        }
-        
-        types.forEach { (typ: SensorType) in
-            var filtered = sensors.filter{ $0.type == typ }
-            var groups: [SensorGroup] = []
-            filtered.forEach { (s: Sensor_p) in
-                if !groups.contains(s.group) {
-                    groups.append(s.group)
-                }
-            }
-            
-            if typ == .fan { return }
-            filtered = filtered.filter{ $0.popupState }
-            if filtered.isEmpty { return }
-            
-            self.addArrangedSubview(separatorView(localizedString(typ.rawValue), width: Constants.Popup.width))
-            groups.forEach { (group: SensorGroup) in
-                filtered.filter{ $0.group == group }.forEach { (s: Sensor_p) in
-                    let history = self.chartHistory[s.key] ?? LineChartData(capacity: 120)
-                    self.chartHistory[s.key] = history
-                    let sensor = SensorView(s, width: Constants.Popup.width, history: history) { [weak self] in
-                        self?.resizeToFitContent()
-                    }
-                    self.addArrangedSubview(sensor)
-                    self.list[s.key] = sensor
-                }
-            }
-        }
-        
-        self.resizeToFitContent()
+        let panel = SensorPanel(sensors: visible, readings: latest, histories: chartHistory, format: fanValueState)
+        pending = false
+        self.panel = panel
+        panel.onResize = { [weak self] in self?.resizeToFitContent() }
+        addSection(panel)
+        resizeToFitContent()
     }
-    
-    internal func usageCallback(_ values: [Sensor_p]) {
-        let date = Date()
+
+    internal func usageCallback(_ values: [Sensor_p], at date: Date = Date()) {
         DispatchQueue.main.async(execute: {
             values.forEach { item in
-                guard let s = item as? Sensor, s.powerUnavailable != true else { return }
-                let sample = DoubleValue(s.localValue/100, at: date)
+                guard let s = item as? Sensor, let value = s.panelValue else { return }
+                // Keep fractional Celsius values so unit changes also apply to past readings.
+                let sample = DoubleValue(value / 100, at: date)
                 if self.chartHistory[s.key] == nil { self.chartHistory[s.key] = LineChartData(capacity: 120) }
                 self.chartHistory[s.key]?.append(sample)
             }
             
-            self.sensorsCache.value = values
-            guard self.contentLoaded else { return }
-            self.sensorsCache.apply(values, visible: self.window?.isVisible ?? false, render: self.renderSensors)
+            self.latest = values
+            self.pending = true
+            if self.contentLoaded && self.window?.isVisible == true { self.appear() }
         })
     }
-    
-    private func renderSensors(_ values: [Sensor_p]) {
-        values.forEach { (s: Sensor_p) in
-            switch self.list[s.key] {
-            case let row as FanSpeedView:
-                if let fan = s as? Fan {
-                    row.update(fan, format: self.fanValueState)
-                }
-            case let sensor as SensorView:
-                sensor.update(s)
-                sensor.historyUpdated(s)
-            case .none, .some:
-                break
-            }
-        }
-    }
-    
+
     public override func appear() {
-        self.replay(self.sensorsCache, render: self.renderSensors)
+        // Preparing and presenting the same popup both call appear().
+        guard let panel, pending || panel.unit != UnitTemperature.current else { return }
+        pending = false
+        panel.update(latest)
     }
     
     // MARK: - Settings
@@ -224,11 +161,10 @@ internal class Popup: PopupWrapper {
         }
     }
     
-    @objc private func toggleFanValue(_ sender: NSMenuItem) {
-        if let key = sender.representedObject as? String, let value = FanValue(rawValue: key) {
-            self.fanValueState = value
-            Store.shared.set(key: "Sensors_popup_fanValue", value: self.fanValueState.rawValue)
-        }
+    @objc private func toggleFanValue(_ sender: NSPopUpButton) {
+        guard let key = sender.selectedItem?.representedObject as? String, let value = FanValue(rawValue: key) else { return }
+        Store.shared.set(key: "Sensors_popup_fanValue", value: value.rawValue)
+        self.setup(reload: true)
     }
     
     // MARK: helpers
@@ -243,6 +179,7 @@ internal class Popup: PopupWrapper {
 
 // MARK: - Sensor view
 
+#if STATS_UPSTREAM
 internal class SensorView: NSStackView {
     public var sizeCallback: (() -> Void)
     
@@ -314,6 +251,9 @@ internal class SensorView: NSStackView {
     }
 }
 
+#endif
+
+// The settings portal still uses the original single-value row.
 internal class ValueSensorView: NSStackView {
     public var callback: (() -> Void)
     
@@ -383,6 +323,7 @@ internal class ValueSensorView: NSStackView {
     }
 }
 
+#if STATS_UPSTREAM
 internal class ChartSensorView: NSStackView {
     private var chart: LineChartView? = nil
     private var currentSuffix: String
@@ -479,7 +420,6 @@ private class FanSpeedView: NSStackView {
     }
 }
 
-#if STATS_UPSTREAM
 internal class FanView: NSStackView {
     public var sizeCallback: (() -> Void)
     

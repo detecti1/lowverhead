@@ -90,8 +90,9 @@ func checkIntervals() {
     popup.usageCallback([power])
     power.powerUnavailable = true
     popup.usageCallback([power])
+    Store.shared.set(key: "temperature_units", value: "fahrenheit")
     for i in 1...125 {
-        sensor.value = Double(i)
+        sensor.value = Double(i) + 0.25
         popup.usageCallback([sensor])
     }
     RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
@@ -100,9 +101,10 @@ func checkIntervals() {
         errors.append("missing power recorded as zero or stale value")
     }
     let points = histories?[sensor.key]?.snapshot().compactMap { $0?.value }
-    if points?.count != 120 || points?.last != sensor.localValue/100 {
+    if points?.count != 120 || points?.last != sensor.value/100 {
         errors.append("closed popup stopped recording history")
     }
+    Store.shared.set(key: "temperature_units", value: "system")
     for imported in [false, true] {
         if imported {
             Store.shared.copyStatsPreferences([
