@@ -496,6 +496,7 @@ private final class TrafficTotals: Section {
     private let upload = NSTextField(labelWithString: "—")
     private let download = NSTextField(labelWithString: "—")
     private let elapsed = DateComponentsFormatter()
+    private var trailingLayout: (caption: NSTextField, valueFrame: NSRect)?
 
     init(target: AnyObject, action: Selector) {
         let names = [localizedString("Total upload"), localizedString("Total download")]
@@ -506,25 +507,35 @@ private final class TrafficTotals: Section {
         elapsed.maximumUnitCount = 2
         elapsed.unitsStyle = .full
         elapsed.allowedUnits = [.day, .hour, .minute]
+        let inset: CGFloat = 4
+        let buttonSize: CGFloat = 24
+        let columnWidth = (bounds.width - buttonSize) / 2 - inset - 3
+        let captionY: CGFloat = stacked ? 5 : 11
+        let valueY: CGFloat = stacked ? 22 : captionY
         for (index, field) in [upload, download].enumerated() {
             let name = names[index]
-            let x: CGFloat = index == 0 ? 4 : panelWidth / 2 + 15
-            let captionWidth: CGFloat = stacked ? 121 : ceil(name.widthOfString(usingFont: font)) + 7
-            let caption = label(name, x: x, y: stacked ? 5 : 11, width: captionWidth, font: font,
+            let x = index == 0 ? inset : bounds.width - inset - columnWidth
+            let captionWidth = stacked ? columnWidth : ceil(name.widthOfString(usingFont: font)) + 5
+            let caption = label(name, x: x, y: captionY, width: captionWidth, font: font,
                                 align: stacked ? .center : .left, color: .secondaryLabelColor)
             caption.toolTip = name
             let start = stacked ? x : x + captionWidth
-            field.frame = NSRect(x: start, y: stacked ? 22 : 11, width: x + 121 - start, height: 18)
-            field.alignment = stacked ? .center : .right
+            field.frame = NSRect(x: start, y: valueY, width: x + columnWidth - start, height: 18)
+            field.alignment = stacked ? .center : (index == 0 ? .left : .right)
+            if !stacked && index == 1 { trailingLayout = (caption, field.frame) }
             field.setAccessibilityLabel(name)
             addSubview(field)
         }
         let reset = NSButton(title: "", target: target, action: action)
         reset.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: localizedString("Reset"))
+        reset.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: font.pointSize, weight: .medium)
         reset.imagePosition = .imageOnly
         reset.isBordered = false
         reset.contentTintColor = .secondaryLabelColor
-        reset.frame = NSRect(x: panelWidth / 2 - 12, y: bounds.midY - 13, width: 24, height: 24)
+        // Center the symbol on the visible text, independent of the button hit area.
+        let textCenter = ceil((captionY + valueY + font.ascender - font.descender) / 2)
+        reset.frame = NSRect(x: bounds.midX - buttonSize / 2, y: textCenter - buttonSize / 2,
+                             width: buttonSize, height: buttonSize)
         reset.toolTip = localizedString("Reset")
         addSubview(reset)
     }
@@ -533,7 +544,17 @@ private final class TrafficTotals: Section {
 
     func update(_ total: Bandwidth, lastReset: Date?) {
         upload.setReading(Units(bytes: total.upload).getReadableMemory(), size: 11, weight: .semibold)
-        download.setReading(Units(bytes: total.download).getReadableMemory(), size: 11, weight: .semibold)
+        let received = Units(bytes: total.download).getReadableMemory()
+        if received != download.stringValue {
+            if let layout = trailingLayout { download.frame = layout.valueFrame }
+            download.setReading(received, size: 11, weight: .semibold)
+            if let (caption, available) = trailingLayout {
+                // Pack the pair against the outer edge without moving the reset button.
+                let width = min(available.width, ceil(download.intrinsicContentSize.width) + 3)
+                download.frame = available.divided(atDistance: width, from: .maxXEdge).slice
+                caption.frame.origin.x = download.frame.minX - caption.bounds.width
+            }
+        }
         toolTip = lastReset.flatMap { elapsed.string(from: $0, to: Date()) }.map { localizedString("Last reset", $0) }
     }
 }
