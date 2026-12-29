@@ -2,6 +2,53 @@
 import Foundation
 @testable import Kit
 @testable import StatsBattery
+@testable import StatsNet
+
+// Exercise the real warmingUp reply outside the timed service comparison.
+private func checkNetworkWarmup() {
+    let reader = StatsNet.ProcessReader(.network)
+    let fetch = reader.fetch
+    let lock = NSLock()
+    var requests = 0
+    reader.fetch = { module, token, limit, combined in
+        lock.withLock { requests += 1 }
+        return try fetch(module, token, limit, combined)
+    }
+    var replies: [Int] = []
+    reader.callbackHandler = { [weak reader] rows in
+        if reader?.active == true { replies.append(rows?.count ?? 0) }
+    }
+    defer { reader.stop() }
+    func waitForReply(_ count: Int) {
+        let deadline = Date(timeIntervalSinceNow: 2)
+        while replies.count < count && Date() < deadline {
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.005))
+        }
+        guard replies.count == count else { fail("Missing or duplicate network reply") }
+    }
+    reader.setInterval(5)
+    reader.unlock()
+    reader.start()
+    waitForReply(1)
+    guard replies == [0], RankingService.networkResultMessage == nil else { fail("Expected network baseline") }
+    reader.pause()
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.4))
+    guard lock.withLock({ requests }) == 1 else { fail("Network warmup fired while hidden") }
+
+    reader.start()
+    waitForReply(2)
+    waitForReply(3)
+    guard replies[1] == 0, replies[2] > 0 else { fail("Reopening did not get a fresh network rate") }
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.4))
+    guard lock.withLock({ requests }) == 3, reader.interval == 5 else { fail("Unexpected network polling") }
+    reader.pause()
+    reader.start()
+    waitForReply(4)
+    reader.read()
+    waitForReply(5)
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.4))
+    guard lock.withLock({ requests }) == 5 else { fail("Warmup duplicated an intervening read") }
+}
 
 // Use the same signed client for all readings. Never print a PID or a name.
 func singleClient() throws {
@@ -48,5 +95,6 @@ func singleClient() throws {
         print("POWER", round, errors.count, errors.reduce(0, +), errors.max() ?? 0, separator: ",")
     }
     reader.terminate()
+    checkNetworkWarmup()
 }
 #endif

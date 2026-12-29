@@ -18,7 +18,8 @@ internal final class Popup: PopupWrapper {
     private var connectivityHistory = GridChartData(capacity: 90)
     private var checks: [Network_Connectivity] = []
     private var latestUsage: Network_Usage?
-    private let processesCache = PopupCache<[Network_Process]>()
+    // Display only. The ranking service always builds a new baseline on reopen.
+    private var recentProcesses: [Network_Process] = []
     private var dashboard: TrafficHeader?
     private var chart: NetworkChartView?
     private var totals: TrafficTotals?
@@ -124,7 +125,7 @@ internal final class Popup: PopupWrapper {
 
     override func appear() {
         if let usage = latestUsage { renderUsage(usage) }
-        renderProcesses(processesCache.value ?? [])
+        renderProcesses()
         renderConnectivity()
         resizeToFitContent()
     }
@@ -132,8 +133,8 @@ internal final class Popup: PopupWrapper {
     func numberOfProcessesUpdated() {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
-            if self.numberOfProcesses == 0 { self.processesCache.value = nil }
-            if self.contentLoaded { self.renderProcesses(self.processesCache.value ?? []) }
+            if self.numberOfProcesses == 0 { self.recentProcesses = [] }
+            if self.contentLoaded { self.renderProcesses() }
         }
     }
 
@@ -189,13 +190,25 @@ internal final class Popup: PopupWrapper {
     }
 
     func processCallback(_ list: [Network_Process]) {
-        apply(list, to: processesCache, render: renderProcesses)
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            // Stopping the reader also delivers an empty list. Only a completed
+            // empty result or a failure invalidates the last successful display.
+            if !list.isEmpty {
+                self.recentProcesses = list
+            } else if RankingService.networkResultMessage != nil {
+                self.recentProcesses = []
+            }
+            self.renderProcesses()
+        }
     }
 
-    private func renderProcesses(_ list: [Network_Process]) {
+    private func renderProcesses() {
         guard let ranking else { return }
-        let limit = numberOfProcesses
-        if ranking.update(list, limit: limit, base: base, unit: speedUnit) {
+        if let sampledAt = recentProcesses.first?.time, !(0..<3).contains(Date().timeIntervalSince(sampledAt)) {
+            self.recentProcesses = []
+        }
+        if ranking.update(recentProcesses, limit: numberOfProcesses, base: base, unit: speedUnit) {
             resizeToFitContent()
         }
     }
@@ -570,6 +583,13 @@ private final class TrafficRanking: Section {
     private(set) var download: NSTextField!
     private var message: NSTextField!
     private var rows: [Row] = []
+    private var placeholderCount = 0 {
+        didSet {
+            guard oldValue != placeholderCount else { return }
+            setAccessibilityLabel(placeholderCount > 0 ? localizedString("Sampling…") : nil)
+            needsDisplay = true
+        }
+    }
 
     init(upload: NSColor, download: NSColor) {
         super.init(0, separator: true)
@@ -588,10 +608,15 @@ private final class TrafficRanking: Section {
         let count = min(list.count, max(0, limit))
         while rows.count > count { rows.removeLast().removeFromSuperview() }
         guard limit > 0 else { return setHeight(0) }
-        message.isHidden = count != 0
-        if count == 0 {
-            message.stringValue = RankingService.statusMessage(.network) ?? localizedString("Sampling…")
+        let bodyHeight = CGFloat(limit) * Self.rowHeight
+        if count == 0, let text = RankingService.networkResultMessage {
+            message.stringValue = text
+            message.frame.origin.y = Self.top + (bodyHeight - message.frame.height) / 2
+            message.isHidden = false
+        } else {
+            message.isHidden = true
         }
+        placeholderCount = count == 0 && message.isHidden ? limit : 0
         for i in 0..<count {
             if i == rows.count {
                 let row = Row(index: i)
@@ -600,7 +625,24 @@ private final class TrafficRanking: Section {
             }
             rows[i].update(list[i], base: base, unit: unit)
         }
-        return setHeight(Self.top + CGFloat(max(count, 1)) * Self.rowHeight + 7)
+        return setHeight(Self.top + bodyHeight + 7)
+    }
+
+    // Draw one quiet placeholder per slot without exposing fake processes to VoiceOver.
+    override func draw(_ dirtyRect: NSRect) {
+        guard placeholderCount > 0 else { return }
+        let widths: [CGFloat] = [62, 80, 44, 72, 52, 64, 47, 84]
+        for i in 0..<placeholderCount {
+            let y = Self.top + CGFloat(i) * Self.rowHeight
+            NSColor.labelColor.withAlphaComponent(0.09).setFill()
+            NSBezierPath(roundedRect: NSRect(x: 6, y: y + 4, width: 16, height: 16), xRadius: 4, yRadius: 4).fill()
+            let bar = NSRect(x: 29, y: y + 9, width: widths[i % widths.count], height: 7)
+            NSBezierPath(roundedRect: bar, xRadius: 3.5, yRadius: 3.5).fill()
+            NSColor.tertiaryLabelColor.setFill()
+            for edge in [Self.split + Self.column, Self.split + 2 * Self.column] {
+                NSRect(x: edge - 12, y: y + 12, width: 10, height: 1).fill()
+            }
+        }
     }
 
     private final class Row: NSView {

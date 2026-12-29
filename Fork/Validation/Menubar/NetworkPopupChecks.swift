@@ -1,5 +1,5 @@
 import AppKit
-import Kit
+@testable import Kit
 @testable import StatsNet
 
 func checkNetworkPopup() throws {
@@ -47,9 +47,18 @@ func checkNetworkPopup() throws {
     flush()
     popup.prepareForDisplay()
     refresh()
-    guard text(localizedString("Sampling…")) != nil, text(localizedString("Connectivity check")) == nil,
+    guard text(localizedString("Sampling…")) == nil, text(localizedString("Connectivity check")) == nil,
           text("192.0.2.24")?.isSelectable == true else { fail("Initial network state") }
     let initial = popup.frame.height
+    let interfaceY = button("Details").convert(button("Details").bounds, to: popup).midY
+    func checkPosition() {
+        let details = button("Details")
+        guard popup.frame.height == initial, details.convert(details.bounds, to: popup).midY == interfaceY else {
+            fail("Network ranking moved the interface action")
+        }
+    }
+    try capturePanels([popup], dark: false, name: "network-sampling-light")
+    try capturePanels([popup], dark: true, name: "network-sampling-dark")
     guard button("Details").title.isEmpty else { fail("Disclosure obscures interface status") }
     var requests = 0
     popup.locationPermissionAction = { requests += 1 }
@@ -73,7 +82,8 @@ func checkNetworkPopup() throws {
             $0.stringValue == label && $0.convert($0.bounds, to: popup).maxX == x
         }
     }
-    guard popup.frame.height > initial, text(localizedString("Sampling…")) == nil,
+    checkPosition()
+    guard text(localizedString("Sampling…")) == nil,
           let up = text("165 KB/s"), let down = text("12.4 MB/s"), up.frame.maxX < down.frame.maxX,
           aligned(up, "↑ " + localizedString("Uploading")), aligned(down, "↓ " + localizedString("Downloading"))
     else { fail("Network upload and download columns") }
@@ -93,11 +103,57 @@ func checkNetworkPopup() throws {
           upPeak.convert(upPeak.bounds, to: popup).midY < downPeak.convert(downPeak.bounds, to: popup).midY,
           aligned(up, "↑ " + localizedString("Uploading")) else { fail("Inverting the chart mixed up directions") }
     popup.releaseContent()
+    popup.processCallback([]) // Last consumer stopped.
+    flush()
     popup.prepareForDisplay()
     refresh()
     guard text("802.11ax") == nil, text("165 KB/s") != nil else { fail("Network popup replay") }
     button("Details").performClick(nil)
     guard text("802.11ax") != nil, text("192.0.2.1") != nil else { fail("Interface expansion") }
+    popup.processCallback(Array(processes.prefix(3)))
+    refresh()
+    checkPosition()
+    guard text("Music") != nil, text("Messages") == nil else { fail("Partial ranking kept stale rows") }
+    var expired = processes
+    for index in expired.indices { expired[index].time = Date(timeIntervalSinceNow: -4) }
+    popup.releaseContent()
+    popup.processCallback(expired)
+    flush()
+    popup.prepareForDisplay()
+    refresh()
+    checkPosition()
+    guard text("Browser") == nil else { fail("Expired ranking on reopen") }
+
+    // Exercise the reader's actual status mapping, including recovery after an error.
+    let reader = StatsNet.ProcessReader(.network)
+    reader.setInterval(30)
+    reader.unlock()
+    func expectResult(_ result: @escaping () throws -> [RankingService.Entry], name: String?) {
+        reader.fetch = { _, _, _, _ in try result() }
+        var received = false
+        reader.callbackHandler = { popup.processCallback($0 ?? []); received = true }
+        if reader.active { reader.read() } else { reader.start() }
+        let deadline = Date(timeIntervalSinceNow: 2)
+        while !received && Date() < deadline { flush() }
+        refresh()
+        checkPosition()
+        guard received else { fail("Missing network result") }
+        if let name {
+            guard text(name) != nil else { fail("Missing live process") }
+        } else {
+            guard text("Browser") == nil, text(RankingService.header(.network)) != nil else { fail("Missing error or stale rows") }
+        }
+    }
+    let success = { [RankingService.Entry(pid: -100, name: "Browser", usage: 0, read: 7, write: 11)] }
+    expectResult(success, name: "Browser")
+    expectResult({ throw CocoaError(.xpcConnectionInterrupted) }, name: nil)
+    try capturePanels([popup], dark: false, name: "network-unavailable")
+    expectResult(success, name: "Browser")
+    expectResult({ [] }, name: nil)
+    expectResult(success, name: "Browser")
+    reader.stop()
+    refresh()
+    guard text("Browser") != nil else { fail("Stop discarded recent display") }
     var unitEdge: CGFloat?
     for bytes: Int64 in [0, 111_000, 888_000, 999_000, 1_000_000, 9_900_000, 10_000_000] {
         sample.bandwidth.upload = bytes
@@ -154,10 +210,10 @@ func checkNetworkPopup() throws {
     live.prepareForDisplay()
     window.setFrameTopLeftPoint(NSPoint(x: 8, y: NSScreen.main?.visibleFrame.maxY ?? 800))
     let before = window.frame
-    live.processCallback(processes)
+    live.processCallback([Network_Process(pid: -1, name: "Current", download: 123, upload: 456)])
     flush()
-    guard window.frame.height > before.height, abs(window.frame.maxY - before.maxY) < 1 else {
-        fail("The first process ranking moved the top of the network panel")
+    guard window.frame == before, views(live).contains(where: { ($0 as? NSTextField)?.stringValue == "Current" }) else {
+        fail("First live network ranking failed to render in place")
     }
     live.releaseContent()
     print("Network popup passed asymmetric ranking, replay, Wi-Fi permission, interface and connectivity transitions")
