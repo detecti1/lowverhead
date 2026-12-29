@@ -13,7 +13,7 @@ A lightweight, open-source system monitor for the macOS menu bar. A performance-
   <img alt="Lowverhead menu bar widgets above their popups, showing memory pressure, CPU usage by core, CPU and GPU temperatures, and upload and download speeds" src="docs/menubar/panels-en-light.png">
 </picture>
 
-Click a widget to see its history and details. The previews above show the top of each popup with sample data. [See all four popups](docs/menubar/README.md#完整弹窗) (in Chinese).
+Click a widget to see its history and details. The previews above show the top of each popup with sample data. [See all four popups](docs/menubar/README.md#full-popups).
 
 Lowverhead is independently maintained. Stats was created by Serhiy Mytrovtsiy. We thank the [upstream contributors and translators](docs/credits.md).
 
@@ -25,22 +25,31 @@ Modules can share a process snapshot from native macOS APIs. **Sensors** keeps h
 
 ### Local comparison
 
-Compared with Stats, Lowverhead used **37% less CPU time during everyday use** and **81% less with both displays off**. The Mac stayed awake throughout. With the displays on, interrupt wakeups were close, with Lowverhead recording more in one of three runs.
+During light web browsing, Lowverhead used **38% less CPU time** and executed 50% fewer instructions than Stats. Estimated process energy was 54% lower. The median interrupt wakeup count was 1.3% higher, a difference of 13 wakeups over 180 seconds.
+
+Stats 3.1.5 keeps refreshing the menu bar when displays sleep. In an earlier test with both displays asleep and the Mac awake, Stats used about as much CPU time as it did with the displays on.
+
+Both displays stayed on for the comparison below. We simulated display sleep by triggering Lowverhead’s built-in pause in menu bar drawing. Data collection, history and alerts continued. Stats kept refreshing normally.
+
+**Stats 3.1.5 → Lowverhead 0.1.3 candidate (`cf6a3af5`)** · Median of three 180-second runs per scenario.
+
+| Metric | Normal use | Simulated display sleep |
+| --- | ---: | ---: |
+| CPU time (s) | 10.84 → 6.75 (−37.8%) | 11.07 → 2.19 (−80.2%) |
+| Instructions (millions/s) | 268.9 → 134.4 (−50.0%) | 268.0 → 41.7 (−84.4%) |
+| CPU cycles (millions/s) | 128.9 → 77.3 (−40.0%) | 129.6 → 21.7 (−83.2%) |
+| Estimated process energy (mJ) | 6,011 → 2,793 (−53.5%) | 5,874 → 659 (−88.8%) |
+| Interrupt wakeups | 1,034 → 1,047 (+1.3%) | 1,042 → 225 (−78.4%) |
+| Package idle wakeups | 23 → 16 | 26 → 3 |
+
+<details>
+<summary>Test setup and measurement limits</summary>
 
 We ran both apps together on an M5 Pro Mac running macOS 27.3.1 on AC power. Each used its own menu bar style, with menus closed and connectivity checks off. CPU, memory, network and sensors refreshed every second, and battery status every five seconds.
 
-Each column shows **Stats 3.1.5 → Lowverhead 0.1.0** for the build indicated. The display-off test used an earlier build. Values are medians of three 180-second runs per scenario. Percentages use unrounded medians.
+Percentages use unrounded medians. CPU time and wakeups include reaped child processes. Instructions, cycles and estimated energy cover only the main processes. Helpers and WindowServer are excluded. Process energy estimates cannot predict battery life.
 
-| Metric | Displays on (`7f6c86b0`) | Displays off (`575b0e98`) |
-| --- | ---: | ---: |
-| CPU time (s) | 10.84 → 6.81 (−37.2%) | 11.44 → 2.18 (−80.9%) |
-| Instructions (millions/s) | 269.0 → 132.2 (−50.9%) | 266.9 → 35.0 (−86.9%) |
-| CPU cycles (millions/s) | 134.8 → 80.7 (−40.2%) | 120.2 → 18.0 (−85.0%) |
-| Estimated process energy (mJ) | 5,822 → 2,720 (−53.3%) | 5,111 → 466 (−90.9%) |
-| Interrupt wakeups | 1,133 → 1,114 (−1.7%) | 1,161 → 181 (−84.4%) |
-| Package idle wakeups | 18 → 14 | 0 → 0 |
-
-CPU time and wakeups include reaped child processes. Instructions, cycles and estimated energy cover only the main processes. Helpers and WindowServer are excluded. These estimates cannot predict battery life.
+</details>
 
 ## Coming from Stats
 

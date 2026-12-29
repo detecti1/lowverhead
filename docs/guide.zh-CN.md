@@ -2,9 +2,9 @@
 
 [中文首页](../README.zh-CN.md) · [English](../README.md) · [服务权限](../CollectorHelper/README.md)
 
-全新配置默认启用 [Lowverhead 菜单栏样式](menubar/README.md)。内存饼图、CPU 柱状图、双行传感器读数和双行网速都能单独切换。导入 Stats 设置或升级时保留原有样式选择。
+全新配置默认启用 [Lowverhead 菜单栏样式](menubar/README.zh-CN.md)。内存饼图、CPU 柱状图、双行传感器读数和双行网速都能单独切换。导入 Stats 设置或升级时保留原有样式选择。
 
-[查看菜单栏与四个完整弹窗](menubar/README.md#完整弹窗)。示例中 RAM 饼图显示内存构成，CPU 双柱显示各组核心的使用率，C 和 G 分别表示 CPU 和 GPU 均温，↑ 和 ↓ 分别表示上传和下载。图中读数和进程均为示例。
+[查看菜单栏与四个完整弹窗](menubar/README.zh-CN.md#完整弹窗)。示例中 RAM 饼图显示内存构成，CPU 双柱显示各组核心的使用率，C 和 G 分别表示 CPU 和 GPU 均温，↑ 和 ↓ 分别表示上传和下载。图中读数和进程均为示例。
 
 ## 安装与首次启动
 

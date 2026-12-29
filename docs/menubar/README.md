@@ -1,58 +1,37 @@
-# Lowverhead 菜单栏与弹窗
+# Lowverhead menu bar and popups
 
-[中文首页](../../README.zh-CN.md) · [English](../../README.md) · [使用指南](../guide.zh-CN.md)
+[Home](../../README.md) · [简体中文](README.zh-CN.md) · [Full popups](#full-popups)
 
-这组布局从左到右显示内存占用、各类 CPU 核心的使用率、CPU 和 GPU 均温、上传和下载速率。
+From left to right, the menu bar shows RAM, CPU, Sensors and Network. Hold ⌘ and drag individual widgets to reorder them.
 
-<img src="light.png" width="264" alt="浅色菜单栏上的 RAM 饼图、CPU 双柱、C/G 双行均温和上下行网速">
-<img src="dark.png" width="264" alt="深色菜单栏上的同一组小组件">
+<img src="light.png" width="264" alt="Light menu bar with a RAM pie chart, two CPU bars, C/G temperatures and upload and download speeds">
+<img src="dark.png" width="264" alt="The same widgets on a dark menu bar">
 
-## 如何设置
+## Recreate this layout
 
-全新配置默认启用这四个小组件的 **Lowverhead** 样式。实际显示哪些小组件由向导预设决定。导入 Stats 设置或升级时保留原有样式选择。
+In each module’s **Widgets** tab, choose the widget below and turn on **Lowverhead**. If you choose **Start fresh**, all four styles are on by default. Your setup preset determines which widgets appear. Imports and upgrades preserve your existing choices.
 
-在各模块的「小组件」页选择下表中的样式，打开 **Lowverhead** 开关。开关旁会显示对应的小组件预览。要调整独立菜单项的顺序，按住 ⌘ 在菜单栏上拖动。
-
-| 模块 | 小组件 | 图中设置 |
+| Module | Widget | Settings shown |
 | --- | --- | --- |
-| [内存](../guide.zh-CN.md#内存弹窗) | 饼图 | 开启「标签」，关闭「黑白」。饼图从正上方顺时针依次为 App、联动和压缩内存，剩余区域透出背景。 |
-| [CPU](../guide.zh-CN.md#cpu-弹窗) | 柱状图 | 开启「标签」，颜色选「系统强调色」。在模块设置中开启「按集群分组」，关闭逐核和系统/用户拆分。 |
-| [传感器](../guide.zh-CN.md#传感器与历史) | 叠放 | 依次选中 Average CPU 和 Average GPU，显示模式选「双行」，均温标签选「C / G」。开启「等宽字体」，对齐选「居中」。 |
-| [网络](../guide.zh-CN.md#网络弹窗) | 速度 | 选「双行」，先上传后下载。箭头放在左侧，数值右对齐，显示单位。 |
+| RAM | Pie chart | Turn on **Label** and turn off **Monochrome accent**. |
+| CPU | Bar chart | Turn on **Label** and choose **System accent**. In the module settings, enable **Cluster grouping** and disable per-core usage and the system/user split. |
+| Sensors | Stack | Select **Average CPU** followed by **Average GPU**. Choose **Two rows** and **C / G** labels. Enable **Monospaced font** and center the readings. |
+| Network | Speed | Choose **Two rows** with upload first. Put the arrows on the left, align the numbers to the right and show units. |
 
-「均温标签（双行）」默认选「无」。可选 [C / G](sensors-short.png) 节省空间，或选 [CPU / GPU](sensors-full.png) 显示全称。标签跟随对应的均温读数，交换顺序后也能辨认来源。其他传感器保持原样。
+**Mean temperature labels (two rows)** defaults to **None**. Choose [C / G](sensors-short.png) to save space or [CPU / GPU](sensors-full.png) for full labels. Labels follow their readings when you swap the rows. [See the layout at low network speeds](menu-spacing.png).
 
-双行温度和网速共用行高。只显示两项均温且关闭固定宽度时，标签和读数作为一组对齐。读数从三位数回落后会保留峰值宽度，减少相邻组件移动。双行网速使用 10 pt 等宽数字和 9 pt 单位，长读数会扩展显示宽度。另见[低速时的效果](menu-spacing.png)。
+The style switch affects only the menu bar. To reset an individual color, choose **Lowverhead** in its color menu.
 
-样式开关只作用于菜单栏。网速保留原有进制、单位、标识和上下行顺序，未指定标识时使用箭头。温度和网速的单行布局保持原样。电池沿用原有外观。
+## Full popups
 
-## 完整弹窗
+Each preview highlights the widget that opens the popup. The readings are examples. You can expand or collapse details in either appearance.
 
-每张图都高亮了打开弹窗的菜单栏小组件。图中使用示例数据，展开和收起状态可在任一外观下切换。
+[RAM history expanded](memory-en-light.png) · [RAM history collapsed](memory-en-dark.png) · [CPU cores in light mode](cpu-en-light.png) · [CPU cores in dark mode](cpu-en-dark.png)
 
-[内存历史展开](memory-light.png) · [内存历史收起](memory-dark.png) · [逐核详情（浅色）](cpu-light.png) · [逐核详情（深色）](cpu-dark.png)
+<a href="memory-en-dark.png"><img src="memory-en-dark.png" width="336" align="top" alt="RAM pie chart and popup with memory pressure, swap usage, memory breakdown and top processes"></a>
+<a href="cpu-en-dark.png"><img src="cpu-en-dark.png" width="336" align="top" alt="CPU bars and popup with stacked usage history, load averages, per-core usage, cluster frequencies and top processes"></a>
 
-<a href="memory-dark.png"><img src="memory-dark.png" width="336" align="top" alt="RAM 饼图与内存弹窗，显示内存压力、交换用量、内存构成和进程排行"></a>
-<a href="cpu-dark.png"><img src="cpu-dark.png" width="336" align="top" alt="CPU 双柱与 CPU 弹窗，显示堆叠历史、平均负载、逐核使用率、分组频率和进程排行"></a>
+[Chip temperature map](sensors-en-light.png) · [Values and sensor history](sensors-en-dark.png) · [Network interface expanded](network-en-light.png) · [Network interface collapsed](network-en-dark.png)
 
-[芯片温度分布](sensors-light.png) · [数值与单项历史](sensors-dark.png) · [网络接口展开](network-light.png) · [网络接口收起](network-dark.png)
-
-<a href="sensors-light.png"><img src="sensors-light.png" width="336" align="top" alt="C/G 均温与传感器弹窗，显示温度曲线、双风扇、芯片温度分布和功率"></a>
-<a href="network-light.png"><img src="network-light.png" width="336" align="top" alt="双行网速与网络弹窗，显示上传和下载趋势、累计流量、进程排行和接口详情"></a>
-
-## 默认配色
-
-[CPU 弹窗](../guide.zh-CN.md#cpu-弹窗)的历史图按负载来源堆叠，默认用珊瑚红表示系统、蓝色表示用户，空闲用灰色图例。总使用率的上沿跟随图表颜色设置，默认使用系统强调色。下方的柱图按核心类型分色。菜单栏柱数取决于分组方式和设备。开启 Lowverhead 样式后，「系统强调色」和「按集群着色」都会使用各组的弹窗配色。M5 Pro 上的两柱是粉、蓝，能效核和性能核组合则是青绿、粉。
-
-下表列出菜单栏、弹窗和概览共用的 [Lowverhead 默认色](../../Fork/Menubar/MetricPalette.swift)。在对应的颜色菜单中选 **Lowverhead** 可以单独恢复该项。网络小组件和弹窗仍可分别设色。
-
-| 颜色 | CPU | 内存 | 网络 |
-| --- | --- | --- | --- |
-| 青绿 `#30BFA5` | 能效核 | | |
-| 粉色 `#F74F9E` | 性能核 | 联动内存 | 上传 |
-| 蓝色 `#007AFF` | 超级核 | App 内存、历史曲线 | 下载 |
-| 黄色 `#FFC600` | | 压缩内存 | |
-
-CPU 弹窗的系统色和用户色默认使用 **Lowverhead** 配色，可在各自的颜色菜单恢复。恢复时会清除对应的手选颜色，其他 CPU 视图沿用原有默认色。旧版系统、用户和历史曲线的预设会在升级时重置。手选的标准色和自定义色会保留，包括从 Stats 导入的设置。温度和默认双行网速仍用单色文字，内存压力和告警保留原有状态色。
-
-网络弹窗的默认速率文字和排行列名会随深浅色调整明暗，箭头和文字标明方向。自选颜色仍按原设置显示。参见[网络弹窗](../guide.zh-CN.md#网络弹窗)。
+<a href="sensors-en-light.png"><img src="sensors-en-light.png" width="336" align="top" alt="C/G temperatures and Sensors popup with CPU and GPU history, fan speeds, chip temperatures and power readings"></a>
+<a href="network-en-light.png"><img src="network-en-light.png" width="336" align="top" alt="Network speeds and popup with upload and download history, totals, top processes and interface details"></a>
