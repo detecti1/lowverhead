@@ -13,6 +13,7 @@ import Cocoa
 
 public class SpeedWidget: WidgetWrapper {
     private let styleOption: MenubarStyle?
+    private let renderer = SpeedRenderer()
     private var selectedIcon: String?
     private var icon: String {
         selectedIcon ?? (self.modeState == "twoRows" && self.styleOption?.enabled == true ? "arrows" : "dots")
@@ -365,16 +366,12 @@ public class SpeedWidget: WidgetWrapper {
         
         let inset = arrow && self.iconAlignmentState == "left" ? MenuText.opticalInset : 0
         if compact && self.valueState {
-            let base = self.base, unit = self.speedUnit, alignment = self.valueAlignment
-            let input = MenuText.SpeedRow(Units(bytes: inputValue).getReadableTuple(base: base, unit: unit),
-                                          showUnit: unitsState, color: inputColor(valueColorState))
-            let output = MenuText.SpeedRow(Units(bytes: outputValue).getReadableTuple(base: base, unit: unit),
-                                           showUnit: unitsState, color: outputColor(valueColorState))
-            let column = max(unitsState ? 48 : 30, input.width, output.width)
-            let inputFirst = displayValueState == "io"
-            input.draw(x: x - inset, column: column, alignment: alignment, height: frame.height, top: inputFirst)
-            output.draw(x: x - inset, column: column, alignment: alignment, height: frame.height, top: !inputFirst)
-            width += column
+            let values = queue.sync { (_inputValue, _outputValue) }
+            width += renderer.draw(
+                input: values.0, output: values.1, base: base, unit: speedUnit, showUnit: unitsState,
+                inputColor: inputColor(valueColorState), outputColor: outputColor(valueColorState),
+                inputFirst: displayValueState == "io", x: x - inset, height: frame.height, alignment: valueAlignment
+            )
         } else if self.valueState {
             var rowWidth: CGFloat = self.unitsState ? 48 : 30
             let rowHeight: CGFloat = self.frame.height / 2

@@ -287,6 +287,37 @@ func checkFirstRunStyles() {
     print("Menu bar styles passed existing, imported, fresh and saved choices")
 }
 
+func checkSpeedLayout() throws {
+    let store = Store.shared
+    defer {
+        store.remove("Network_base")
+        store.remove("Network_speedUnit")
+    }
+    let speed = SpeedWidget(title: "Network", config: nil)
+    speed.setValue(input: 2_518_000, output: 15_000)
+    flush()
+    func snapshot(_ state: String) throws -> Data {
+        try capture("speed-" + state, items: [speed], dark: true)
+    }
+
+    // Preferences can change without a new sample, including while traffic is idle.
+    let original = try snapshot("auto")
+    store.set(key: "Network_base", value: "bit")
+    let bits = try snapshot("bits")
+    store.set(key: "Network_speedUnit", value: SizeUnit.KB.key)
+    let fixed = try snapshot("fixed")
+    store.remove("Network_base")
+    store.remove("Network_speedUnit")
+    let restored = try snapshot("restored")
+    guard original != bits, bits != fixed, original == restored else { fail("Stale speed format") }
+
+    speed.setValue(input: 2_518_000, output: 0)
+    let idleUpload = try snapshot("upload-idle")
+    speed.setValue(input: 0, output: 0)
+    let idle = try snapshot("idle")
+    guard original != idleUpload, idleUpload != idle else { fail("Stale speed reading") }
+}
+
 func checkTemperatureLabels() throws {
     let store = Store.shared
     let keys = [TemperatureLabels.preference, "Sensors_sensors_monospacedFont", "Sensors_sensors_alignment",
@@ -441,6 +472,7 @@ update(restored)
 let persisted = try capture("persisted", items: restored, dark: true)
 precondition(styled == persisted)
 try checkPalette()
+try checkSpeedLayout()
 try checkTemperatureLabels()
 try checkMenuSpacing()
 Store.shared.set(key: "Network_speedUnit", value: SizeUnit.KB.key)

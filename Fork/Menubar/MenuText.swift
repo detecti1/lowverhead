@@ -37,23 +37,25 @@ enum TemperatureLabels: String, CaseIterable {
         return labels + peak
     }
 
+    private static let shortCPU = MenuText.Line("C", font: MenuText.caption)
+    private static let shortGPU = MenuText.Line("G", font: MenuText.caption)
+    private static let fullCPU = MenuText.Line("CPU", font: MenuText.caption)
+    private static let fullGPU = MenuText.Line("GPU", font: MenuText.caption)
+
     // The two averages can be reordered or paired with unrelated sensors.
     func draw(top: String, bottom: String?, x: CGFloat, height: CGFloat) -> CGFloat {
         guard self != .none else { return 0 }
         let width: CGFloat = self == .short ? 8 : 20
+        let color = NSColor.textColor.withAlphaComponent(0.85)
         var drawn = false
         for (index, key) in [top, bottom].enumerated() {
-            let label: String
+            let label: MenuText.Line
             switch key {
-            case "Average CPU": label = self == .short ? "C" : "CPU"
-            case "Average GPU": label = self == .short ? "G" : "GPU"
+            case "Average CPU": label = self == .short ? Self.shortCPU : Self.fullCPU
+            case "Average GPU": label = self == .short ? Self.shortGPU : Self.fullGPU
             default: continue
             }
-            let text = NSAttributedString(string: label, attributes: [
-                .font: MenuText.caption,
-                .foregroundColor: NSColor.textColor.withAlphaComponent(0.85)
-            ])
-            MenuText.draw(text, x: x, width: width, height: height, top: index == 0, small: true)
+            label.draw(x: x, height: height, top: index == 0, small: true, color: color)
             drawn = true
         }
         return drawn ? width + 1 : 0
@@ -86,11 +88,16 @@ enum MenuText {
     // Center both rows within the 18 pt graph tracks, including the
     // overshoot of round digits. Smaller capitals need another Retina pixel.
     static let opticalInset: CGFloat = 0.5
-    static func draw(_ text: NSAttributedString, x: CGFloat, width: CGFloat, height: CGFloat, top: Bool, small: Bool = false) {
+    private static func baseline(height: CGFloat, top: Bool, small: Bool) -> CGFloat {
         let center = height / 2 + (top ? 1 : -1) * min(5, (height - 8) / 2)
         let y = (center - font.capHeight / 2 + font.descender).rounded() + 2
         let offset = small ? 2 * opticalInset : opticalInset
-        text.draw(with: NSRect(x: x, y: y + offset, width: width, height: ceil(font.ascender - font.descender) + 1))
+        return y + offset
+    }
+
+    static func draw(_ text: NSAttributedString, x: CGFloat, width: CGFloat, height: CGFloat, top: Bool) {
+        let y = baseline(height: height, top: top, small: false)
+        text.draw(with: NSRect(x: x, y: y, width: width, height: ceil(font.ascender - font.descender) + 1))
     }
 
     static func offset(_ space: CGFloat, alignment: NSTextAlignment) -> CGFloat {
@@ -101,46 +108,99 @@ enum MenuText {
         }
     }
 
-    struct SpeedRow {
-        let value: NSAttributedString
-        let unit: NSAttributedString?
+    // Status item snapshots reuse the same glyphs across scales and appearances.
+    // Keep only the layout. Resolve the color in each destination context.
+    struct Line {
+        private let line: CTLine
         let width: CGFloat
-        private let valueWidth: CGFloat
-        private let unitWidth: CGFloat
 
-        init(_ reading: (String, String), showUnit: Bool, color: NSColor) {
-            value = NSAttributedString(string: reading.0, attributes: [.font: digits, .foregroundColor: color])
-            if showUnit {
-                let suffix = NSMutableAttributedString(string: reading.1, attributes: [.font: caption, .foregroundColor: color])
-                // The slash descends below the digits. Fit it within the same 8 pt ink height.
-                if let slash = reading.1.firstIndex(of: "/") {
-                    suffix.addAttributes([.font: NSFont.systemFont(ofSize: 8.5), .baselineOffset: opticalInset],
-                                         range: NSRange(slash...slash, in: reading.1))
-                }
-                unit = suffix
-            } else {
-                unit = nil
+        init(_ text: String, font: NSFont) {
+            let string = NSMutableAttributedString(string: text, attributes: [
+                .font: font, NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true
+            ])
+            // Keep the slash within the same 8 pt ink height as the digits.
+            if let slash = text.firstIndex(of: "/") {
+                string.addAttributes([.font: NSFont.systemFont(ofSize: 8.5), .baselineOffset: opticalInset],
+                                     range: NSRange(slash...slash, in: text))
             }
-            valueWidth = ceil(value.size().width)
-            unitWidth = ceil(unit?.size().width ?? 0)
-            width = valueWidth + (showUnit ? 3 + unitWidth : 0)
+            line = CTLineCreateWithAttributedString(string)
+            width = ceil(CTLineGetTypographicBounds(line, nil, nil, nil))
         }
 
-        func draw(x: CGFloat, column: CGFloat, alignment: NSTextAlignment, height: CGFloat, top: Bool) {
+        func draw(x: CGFloat, height: CGFloat, top: Bool, small: Bool = false, color: NSColor) {
+            guard let context = NSGraphicsContext.current?.cgContext else { return }
+            let matrix = context.textMatrix
+            context.saveGState()
+            color.setFill()
+            context.textMatrix = .identity
+            context.textPosition = CGPoint(x: x, y: baseline(height: height, top: top, small: small))
+            CTLineDraw(line, context)
+            context.restoreGState()
+            context.textMatrix = matrix
+        }
+    }
+
+    private static let up = Line("↑", font: font)
+    private static let down = Line("↓", font: font)
+
+    static func arrows(x: CGFloat, height: CGFloat, uploadFirst: Bool, upload: NSColor, download: NSColor) {
+        up.draw(x: x, height: height, top: uploadFirst, color: upload)
+        down.draw(x: x, height: height, top: !uploadFirst, color: download)
+    }
+}
+
+final class SpeedRenderer {
+    private struct Reading: Equatable {
+        let input, output: Int64
+        let base: DataSizeBase
+        let unit: String
+        let showUnit: Bool
+    }
+
+    private struct Row {
+        let value: MenuText.Line
+        let unit: MenuText.Line?
+        let width: CGFloat
+
+        init(bytes: Int64, reading: Reading) {
+            let text = Units(bytes: bytes).getReadableTuple(base: reading.base, unit: reading.unit)
+            value = MenuText.Line(text.0, font: MenuText.digits)
+            unit = reading.showUnit ? MenuText.Line(text.1, font: MenuText.caption) : nil
+            width = value.width + (unit.map { $0.width + 3 } ?? 0)
+        }
+
+        func draw(x: CGFloat, column: CGFloat, alignment: NSTextAlignment, height: CGFloat, top: Bool, color: NSColor) {
             let start = x + MenuText.offset(column - width, alignment: alignment)
-            MenuText.draw(value, x: start, width: valueWidth, height: height, top: top)
+            value.draw(x: start, height: height, top: top, color: color)
             if let unit {
-                MenuText.draw(unit, x: start + width - unitWidth, width: unitWidth, height: height, top: top, small: true)
+                unit.draw(x: start + width - unit.width, height: height, top: top, small: true, color: color)
             }
         }
     }
 
-    static func arrows(x: CGFloat, height: CGFloat, uploadFirst: Bool, upload: NSColor, download: NSColor) {
-        for up in [true, false] {
-            let symbol = NSAttributedString(string: up ? "↑" : "↓", attributes: [
-                .font: font, .foregroundColor: up ? upload : download
-            ])
-            draw(symbol, x: x, width: 10, height: height, top: up == uploadFirst)
-        }
+    // Prepare on demand so paused or hidden widgets do no formatting work.
+    // SpeedWidget allows concurrent draws. Never hold the lock while painting.
+    private let lock = NSLock()
+    private var last: (reading: Reading, input: Row, output: Row)?
+
+    private func rows(for reading: Reading) -> (Row, Row) {
+        lock.lock()
+        defer { lock.unlock() }
+        if let last, last.reading == reading { return (last.input, last.output) }
+        let input = Row(bytes: reading.input, reading: reading)
+        let output = Row(bytes: reading.output, reading: reading)
+        last = (reading, input, output)
+        return (input, output)
+    }
+
+    func draw(input: Int64, output: Int64, base: DataSizeBase, unit: String, showUnit: Bool,
+              inputColor: NSColor, outputColor: NSColor, inputFirst: Bool,
+              x: CGFloat, height: CGFloat, alignment: NSTextAlignment) -> CGFloat {
+        let reading = Reading(input: input, output: output, base: base, unit: unit, showUnit: showUnit)
+        let (download, upload) = rows(for: reading)
+        let column = max(showUnit ? 48 : 30, download.width, upload.width)
+        download.draw(x: x, column: column, alignment: alignment, height: height, top: inputFirst, color: inputColor)
+        upload.draw(x: x, column: column, alignment: alignment, height: height, top: !inputFirst, color: outputColor)
+        return column
     }
 }

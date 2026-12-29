@@ -29,28 +29,39 @@ let modules: [(String, widget_t)] = [
     ("Net", .speed), ("Sensors", .stack), ("CPU", .barChart), ("RAM", .pieChart), ("Battery", .battery)
 ]
 var items = [(String, WidgetWrapper)]()
-for styled in styles ? [false, true] : [false] {
+for mode in styles ? ["default", "styled", "no-unit", "labeled"] : ["default"] {
+    let styled = mode != "default"
+    let labeled = mode == "labeled"
     for (directory, type) in modules {
+        if labeled && type != .stack { continue }
+        if mode == "no-unit" && type != .speed { continue }
         guard let config = NSDictionary(contentsOfFile: "\(source)/Modules/\(directory)/config.plist"),
               let name = config["Name"] as? String, let widgets = config["Widgets"] as? NSDictionary
         else { fail(directory) }
         // Battery has no style toggle and serves as a repeated control.
-        if styled && type != .battery {
-            Store.shared.set(key: "Lowverhead.\(name).\(type.rawValue).style", value: true)
+        if styles && type != .battery {
+            Store.shared.set(key: "Lowverhead.\(name).\(type.rawValue).style", value: styled)
+            if type == .stack {
+                Store.shared.set(key: "Lowverhead.Sensors.temperatureLabels", value: labeled ? "short" : "none")
+            } else if type == .speed {
+                Store.shared.set(key: "Network_speed_units", value: mode != "no-unit")
+            }
         }
         guard let view = type.new(module: name, config: widgets, defaultWidget: type)?.item as? WidgetWrapper
         else { fail(name) }
         window.contentView?.addSubview(view)
         switch view {
         case let v as SpeedWidget: v.setValue(input: 193_000, output: 36_000)
-        case let v as StackWidget: v.setValues([Stack_t(key: "CPU", value: "44°"), Stack_t(key: "GPU", value: "39°")])
+        case let v as StackWidget:
+            v.setValues([Stack_t(key: labeled ? "Average CPU" : "CPU", value: "44°"),
+                         Stack_t(key: labeled ? "Average GPU" : "GPU", value: "39°")])
         case let v as BarChart: v.setValue([[ColorValue(0.68, color: .systemPink)], [ColorValue(0.32, color: .systemBlue)]])
         case let v as PieChart: v.setValue([ColorValue(0.35, color: .systemBlue), ColorValue(0.10, color: .systemPink),
                                            ColorValue(0.13, color: .systemYellow)])
         case let v as BatteryWidget: v.setValue(percentage: 0.72, ACStatus: false)
         default: fail(name)
         }
-        items.append(("\(styled ? "styled" : "default"),\(name)", view))
+        items.append(("\(mode),\(name)", view))
     }
 }
 
