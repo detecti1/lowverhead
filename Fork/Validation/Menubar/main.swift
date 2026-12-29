@@ -48,7 +48,7 @@ func update(_ items: [WidgetWrapper], low: Bool = false) {
         [ColorValue(low ? 0.02 : 0.68, color: cpu.usesClusterColors ? color("CPU_pCoresColor", MetricPalette.performance) : nil)],
         [ColorValue(low ? 0 : 0.32, color: cpu.usesClusterColors ? color("CPU_sCoresColor", MetricPalette.superCore) : nil)]
     ])
-    (items[1] as! StackWidget).setValues([Stack_t(key: "CPU", value: low ? "100°" : "44°"), Stack_t(key: "GPU", value: "39°")])
+    (items[1] as! StackWidget).setValues([Stack_t(key: "Average CPU", value: low ? "100°" : "44°"), Stack_t(key: "Average GPU", value: "39°")])
     (items[2] as! PieChart).setValue([
         ColorValue(0.35, color: color("RAM_appColor", MetricPalette.appMemory)),
         ColorValue(0.10, color: color("RAM_wiredColor", MetricPalette.wired)),
