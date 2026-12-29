@@ -91,10 +91,10 @@ public enum RankingService {
         status[module]?.text
     }
 
-    // The network popup draws placeholders during warmup. The settings preview
+    // CPU and network popups draw placeholders during warmup. The settings preview
     // still uses the regular header, including the sampling message.
-    public static var networkResultMessage: String? {
-        guard let result = status[.network], !result.warmingUp else { return nil }
+    public static func resultMessage(_ module: ModuleType) -> String? {
+        guard let result = status[module], !result.warmingUp else { return nil }
         return result.text
     }
 
@@ -109,8 +109,8 @@ open class NativeProcessReader<Row: Codable>: Reader<[Row]> {
     private let lockState = NSLock()
     private var token = UUID()
     private var pending = false
-    private let networkWarmupInterval: TimeInterval = 0.25
-    private var lastNetworkRequest: TimeInterval?
+    private let warmupInterval: TimeInterval = 0.25
+    private var lastRequest: TimeInterval?
     internal var fetch = RankingService.sample
 
     public init(_ module: ModuleType, convert: @escaping (RankingService.Entry) -> Row,
@@ -132,7 +132,7 @@ open class NativeProcessReader<Row: Codable>: Reader<[Row]> {
         lockState.lock()
         token = UUID()
         pending = false
-        lastNetworkRequest = nil
+        lastRequest = nil
         lockState.unlock()
         value = nil
     }
@@ -155,21 +155,21 @@ open class NativeProcessReader<Row: Codable>: Reader<[Row]> {
     private func request(ifCurrent previous: UUID? = nil, afterBaseline baseline: TimeInterval? = nil) {
         lockState.lock()
         guard active, !pending, previous == nil || previous == token else { lockState.unlock(); return }
-        let firstNetworkRead: TimeInterval?
-        if kind == .network {
+        let firstRead: TimeInterval?
+        if kind == .network || kind == .CPU {
             let now = ProcessInfo.processInfo.systemUptime
             // Skip the extra read if another request intervened or the next tick is too close.
-            if let baseline, lastNetworkRequest != baseline || now - baseline >= (interval ?? 1) - networkWarmupInterval {
+            if let baseline, lastRequest != baseline || now - baseline >= (interval ?? 1) - warmupInterval {
                 lockState.unlock()
                 return
             }
-            if let lastNetworkRequest, now - lastNetworkRequest > 3 * (interval ?? Double(defaultInterval)) {
+            if kind == .network, let lastRequest, now - lastRequest > 3 * (interval ?? Double(defaultInterval)) {
                 token = UUID()
             }
-            firstNetworkRead = lastNetworkRequest == nil ? now : nil
-            lastNetworkRequest = now
+            firstRead = lastRequest == nil ? now : nil
+            lastRequest = now
         } else {
-            firstNetworkRead = nil
+            firstRead = nil
         }
         let generation = token
         pending = true
@@ -209,9 +209,9 @@ open class NativeProcessReader<Row: Codable>: Reader<[Row]> {
                 self.value = rows
                 self.callbackHandler(rows)
                 guard warmup else { return }
-                if let firstNetworkRead {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + self.networkWarmupInterval) { [weak self] in
-                        self?.request(ifCurrent: generation, afterBaseline: firstNetworkRead)
+                if let firstRead {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + self.warmupInterval) { [weak self] in
+                        self?.request(ifCurrent: generation, afterBaseline: firstRead)
                     }
                 } else if self.kind != .network && (self.interval ?? 1) > 1 {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.request(ifCurrent: generation) }

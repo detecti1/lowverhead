@@ -196,7 +196,7 @@ internal final class Popup: PopupWrapper {
             // empty result or a failure invalidates the last successful display.
             if !list.isEmpty {
                 self.recentProcesses = list
-            } else if RankingService.networkResultMessage != nil {
+            } else if RankingService.resultMessage(.network) != nil {
                 self.recentProcesses = []
             }
             self.renderProcesses()
@@ -609,7 +609,7 @@ private final class TrafficRanking: Section {
         while rows.count > count { rows.removeLast().removeFromSuperview() }
         guard limit > 0 else { return setHeight(0) }
         let bodyHeight = CGFloat(limit) * Self.rowHeight
-        if count == 0, let text = RankingService.networkResultMessage {
+        if count == 0, let text = RankingService.resultMessage(.network) {
             message.stringValue = text
             message.frame.origin.y = Self.top + (bodyHeight - message.frame.height) / 2
             message.isHidden = false

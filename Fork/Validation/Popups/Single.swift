@@ -3,10 +3,10 @@ import Foundation
 @testable import Kit
 @testable import StatsBattery
 @testable import StatsNet
+@testable import StatsCPU
 
 // Exercise the real warmingUp reply outside the timed service comparison.
-private func checkNetworkWarmup() {
-    let reader = StatsNet.ProcessReader(.network)
+private func checkWarmup<Row>(_ reader: NativeProcessReader<Row>, _ kind: ModuleType) {
     let fetch = reader.fetch
     let lock = NSLock()
     var requests = 0
@@ -24,23 +24,23 @@ private func checkNetworkWarmup() {
         while replies.count < count && Date() < deadline {
             RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.005))
         }
-        guard replies.count == count else { fail("Missing or duplicate network reply") }
+        guard replies.count == count else { fail("Missing or duplicate \(kind) reply") }
     }
     reader.setInterval(5)
     reader.unlock()
     reader.start()
     waitForReply(1)
-    guard replies == [0], RankingService.networkResultMessage == nil else { fail("Expected network baseline") }
+    guard replies == [0], RankingService.resultMessage(kind) == nil else { fail("Expected \(kind) baseline") }
     reader.pause()
     RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.4))
-    guard lock.withLock({ requests }) == 1 else { fail("Network warmup fired while hidden") }
+    guard lock.withLock({ requests }) == 1 else { fail("\(kind) warmup fired while hidden") }
 
     reader.start()
     waitForReply(2)
     waitForReply(3)
-    guard replies[1] == 0, replies[2] > 0 else { fail("Reopening did not get a fresh network rate") }
+    guard replies[1] == 0, replies[2] > 0 else { fail("Reopening did not get a fresh \(kind) rate") }
     RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.4))
-    guard lock.withLock({ requests }) == 3, reader.interval == 5 else { fail("Unexpected network polling") }
+    guard lock.withLock({ requests }) == 3, reader.interval == 5 else { fail("Unexpected \(kind) polling") }
     reader.pause()
     reader.start()
     waitForReply(4)
@@ -95,6 +95,7 @@ func singleClient() throws {
         print("POWER", round, errors.count, errors.reduce(0, +), errors.max() ?? 0, separator: ",")
     }
     reader.terminate()
-    checkNetworkWarmup()
+    checkWarmup(StatsNet.ProcessReader(.network), .network)
+    checkWarmup(StatsCPU.ProcessReader(.CPU), .CPU)
 }
 #endif
