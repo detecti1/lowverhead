@@ -118,7 +118,7 @@ func checkNetworkPopup() throws {
     button("Reset").performClick(nil)
     guard text(Units(bytes: 0).getReadableMemory()) != nil else { fail("Reset did not clear totals") }
     sample.connectionType = .ethernet
-    sample.interface = Network_interface(status: true, displayName: "Ethernet", BSDName: "en1", transmitRate: 1000)
+    sample.interface = Network_interface(status: true, displayName: "Ethernet", BSDName: "en1", transmitRate: 0)
     sample.dns = ["192.0.2.7", "192.0.2.8"]
     sample.laddr = Network_addr(v6: "2001:db8::24")
     sample.processBandwidthUnavailable = true
@@ -126,7 +126,7 @@ func checkNetworkPopup() throws {
     popup.processCallback([])
     refresh()
     guard text("802.11ax") == nil, text("192.0.2.8") != nil, text("2001:db8::24") != nil,
-          text("—") != nil, text("165 KB/s") == nil else { fail("Stale Wi-Fi, speed or process values") }
+          text("0 Mbps") != nil, text("—") != nil, text("165 KB/s") == nil else { fail("Stale Wi-Fi, speed or process values") }
     store.set(key: "Network_processes", value: 0)
     popup.numberOfProcessesUpdated()
     ConnectivityReader.enabled = true

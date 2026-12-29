@@ -743,7 +743,7 @@ private final class InterfaceSection: Section {
                     next.append(Detail("Channel", channel, hint: hint))
                 }
             }
-            if let speed = usage.interface?.transmitRate, speed.isFinite, speed > 0 {
+            if let speed = usage.interface?.transmitRate, speed.isFinite, speed >= 0 {
                 next.append(Detail("Link speed", String(format: "%.0f Mbps", speed)))
             }
             for (i, server) in usage.dns.enumerated() {
