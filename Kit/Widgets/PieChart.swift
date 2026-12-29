@@ -81,6 +81,7 @@ public class PieChart: WidgetWrapper {
         
         self.labelView = WidgetLabelView(self.title, height: self.frame.height)
         self.labelView!.isHidden = !self.labelState
+        self.alignLabel()
         
         self.addSubview(self.labelView!)
         self.addSubview(self.chart)
@@ -91,6 +92,11 @@ public class PieChart: WidgetWrapper {
         self.setWidth(self.size + x)
     }
     
+    private func alignLabel() {
+        let y = self.chart.styleOption?.enabled == true ? MenuText.opticalInset : 0
+        self.labelView?.setFrameOrigin(NSPoint(x: 0, y: y))
+    }
+
     public func setValue(_ list: [ColorValue]) {
         var segments = list
         
@@ -116,7 +122,10 @@ public class PieChart: WidgetWrapper {
     
     public override func settings() -> NSView {
         let view = SettingsContainerView()
-        self.chart.styleOption?.addSwitch(to: view) { [weak self] in self?.chart.styleChanged() }
+        self.chart.styleOption?.addSwitch(to: view) { [weak self] in
+            self?.alignLabel()
+            self?.chart.styleChanged()
+        }
         
         view.addArrangedSubview(PreferencesSection([
             PreferencesRow(localizedString("Label"), component: self.switchView(

@@ -363,19 +363,31 @@ public class SpeedWidget: WidgetWrapper {
             width = 0
         }
         
-        if self.valueState {
+        let inset = arrow && self.iconAlignmentState == "left" ? MenuText.opticalInset : 0
+        if compact && self.valueState {
+            let base = self.base, unit = self.speedUnit, alignment = self.valueAlignment
+            let input = MenuText.SpeedRow(Units(bytes: inputValue).getReadableTuple(base: base, unit: unit),
+                                          showUnit: unitsState, color: inputColor(valueColorState))
+            let output = MenuText.SpeedRow(Units(bytes: outputValue).getReadableTuple(base: base, unit: unit),
+                                           showUnit: unitsState, color: outputColor(valueColorState))
+            let column = max(unitsState ? 48 : 30, input.width, output.width)
+            let inputFirst = displayValueState == "io"
+            input.draw(x: x - inset, column: column, alignment: alignment, height: frame.height, top: inputFirst)
+            output.draw(x: x - inset, column: column, alignment: alignment, height: frame.height, top: !inputFirst)
+            width += column
+        } else if self.valueState {
             var rowWidth: CGFloat = self.unitsState ? 48 : 30
             let rowHeight: CGFloat = self.frame.height / 2
             let style = NSMutableParagraphStyle()
             style.alignment = self.valueAlignment
             
             let inputStringAttributes = [
-                NSAttributedString.Key.font: compact ? MenuText.digits : NSFont.systemFont(ofSize: 9, weight: .light),
+                NSAttributedString.Key.font: NSFont.systemFont(ofSize: 9, weight: .light),
                 NSAttributedString.Key.foregroundColor: self.inputColor(self.valueColorState),
                 NSAttributedString.Key.paragraphStyle: style
             ]
             let outputStringAttributes = [
-                NSAttributedString.Key.font: compact ? MenuText.digits : NSFont.systemFont(ofSize: 9, weight: .light),
+                NSAttributedString.Key.font: NSFont.systemFont(ofSize: 9, weight: .light),
                 NSAttributedString.Key.foregroundColor: self.outputColor(self.valueColorState),
                 NSAttributedString.Key.paragraphStyle: style
             ]
@@ -393,26 +405,21 @@ public class SpeedWidget: WidgetWrapper {
                 string: Units(bytes: self.outputValue).getReadableSpeed(base: base, unit: unit, omitUnits: !self.unitsState),
                 attributes: outputStringAttributes
             )
-            if compact || unit != NetworkSpeedUnitAuto {
+            if unit != NetworkSpeedUnitAuto {
                 rowWidth = max(rowWidth, max(input.size().width, output.size().width).rounded(.up) + (Constants.Widget.margin.x*2))
             }
 
-            if compact {
-                MenuText.draw(input, x: x, width: rowWidth, height: self.frame.height, top: inputY > outputY)
-                MenuText.draw(output, x: x, width: rowWidth, height: self.frame.height, top: outputY > inputY)
-            } else {
-                var rect = CGRect(x: Constants.Widget.margin.x + x, y: inputY, width: rowWidth - (Constants.Widget.margin.x*2), height: rowHeight)
-                input.draw(with: rect)
-                rect.origin.y = outputY
-                output.draw(with: rect)
-            }
+            var rect = CGRect(x: Constants.Widget.margin.x + x, y: inputY, width: rowWidth - (Constants.Widget.margin.x*2), height: rowHeight)
+            input.draw(with: rect)
+            rect.origin.y = outputY
+            output.draw(with: rect)
 
             width += rowWidth
         }
         
         if arrow {
             let state = self.iconColorState == "default" ? "none" : self.iconColorState
-            MenuText.arrows(x: self.iconAlignmentState == "left" ? 0 : width - 9, height: self.frame.height,
+            MenuText.arrows(x: self.iconAlignmentState == "left" ? -inset : width - 9, height: self.frame.height,
                             uploadFirst: self.displayValueState == "oi", upload: self.outputColor(state), download: self.inputColor(state))
             return width
         }

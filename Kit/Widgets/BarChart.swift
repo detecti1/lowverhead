@@ -159,7 +159,7 @@ public class BarChart: WidgetWrapper {
             let letterHeight = self.frame.height / 3
             let letterWidth: CGFloat = 6.0
             
-            var yMargin: CGFloat = 0
+            var yMargin: CGFloat = self.styleOption?.enabled == true ? MenuText.opticalInset : 0
             for char in self.NSLabelCharts {
                 let rect = CGRect(x: x, y: yMargin, width: letterWidth, height: letterHeight)
                 char.draw(with: rect)

@@ -31,6 +31,7 @@ public struct Stack_t: KeyValue_p {
 public class StackWidget: WidgetWrapper {
     private let styleOption: MenubarStyle?
     private var temperatureLabels: TemperatureLabels = .none
+    private var temperaturePeak: CGFloat = 0
     private var modeState: StackMode = .auto
     private var fixedSizeState: Bool = false
     private var monospacedFontState: Bool = false
@@ -109,9 +110,11 @@ public class StackWidget: WidgetWrapper {
         
         var values: [Stack_t] = []
         var mode: StackMode = .auto
+        var fixed = false
         self.queue.sync {
             values = self.values
             mode = self.modeState
+            fixed = self.fixedSizeState
         }
         
         guard !values.isEmpty else {
@@ -119,6 +122,11 @@ public class StackWidget: WidgetWrapper {
             return
         }
         
+        if !fixed, mode != .oneRow, styleOption?.enabled == true, TemperatureLabels.isPair(values) {
+            setWidth(drawTwoRows(0, values[0], values[1], temperaturePair: true))
+            return
+        }
+
         let num: Int = Int(round(Double(values.count) / 2))
         var totalWidth: CGFloat = Constants.Widget.spacing  // opening space
         var x: CGFloat = Constants.Widget.spacing
@@ -163,7 +171,8 @@ public class StackWidget: WidgetWrapper {
         }
         totalWidth += Constants.Widget.spacing // closing space
         
-        guard self.fitToContent || abs(self.frame.width - totalWidth) > 2 else { return }
+        // Switching away from the temperature pair can change width by just one point.
+        guard styleOption?.enabled == true || self.fitToContent || abs(self.frame.width - totalWidth) > 2 else { return }
         self.setWidth(totalWidth)
     }
     
@@ -201,9 +210,7 @@ public class StackWidget: WidgetWrapper {
         return width
     }
     
-    private func drawTwoRows(_ x: CGFloat, _ topElement: Stack_t, _ bottomElement: Stack_t?) -> CGFloat {
-        let labelWidth = temperatureLabels.draw(top: topElement.key, bottom: bottomElement?.key, x: x, height: frame.height)
-        let x = x + labelWidth
+    private func drawTwoRows(_ x: CGFloat, _ topElement: Stack_t, _ bottomElement: Stack_t?, temperaturePair: Bool = false) -> CGFloat {
         let rowHeight: CGFloat = self.frame.height / 2
         var monospacedFontState: Bool = false
         var fixedSizeState: Bool = false
@@ -233,6 +240,13 @@ public class StackWidget: WidgetWrapper {
         let top = self.textCache.entry(topElement.value, key: key, attributes: attributes)
         let bottom = bottomElement.map { self.textCache.entry($0.value, key: key, attributes: attributes) }
         
+        if temperaturePair, let bottom, let bottomElement {
+            return temperatureLabels.drawPair((topElement.key, top), (bottomElement.key, bottom),
+                                              alignment: alignment, height: frame.height, peak: &temperaturePeak)
+        }
+
+        let labelWidth = temperatureLabels.draw(top: topElement.key, bottom: bottomElement?.key, x: x, height: frame.height)
+        let x = x + labelWidth
         var width: CGFloat = self.twoRowWidth
         if !fixedSizeState {
             let key = "two|\(topElement.key)|\(bottomElement?.key ?? "")"

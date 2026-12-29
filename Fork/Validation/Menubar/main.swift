@@ -65,7 +65,7 @@ func bitmap2x(_ size: CGSize) -> NSBitmapImageRep {
     return bitmap
 }
 
-func capture(_ name: String, items: [WidgetWrapper], dark: Bool, fills: [SColor] = []) throws -> Data {
+func capture(_ name: String, items: [WidgetWrapper], dark: Bool, gap: CGFloat = 12, fills: [SColor] = []) throws -> Data {
     let frame = NSRect(x: 0, y: 0, width: 264, height: 32)
     let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
     window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
@@ -77,11 +77,11 @@ func capture(_ name: String, items: [WidgetWrapper], dark: Bool, fills: [SColor]
 
     func render() -> NSBitmapImageRep {
         let bitmap = bitmap2x(frame.size)
-        let total = items.reduce(CGFloat(0)) { $0 + $1.frame.width } + 12 * CGFloat(items.count - 1)
+        let total = items.reduce(CGFloat(0)) { $0 + $1.frame.width } + gap * CGFloat(items.count - 1)
         var x = floor((frame.width - total) / 2)
         for widget in items {
             widget.setFrameOrigin(NSPoint(x: x, y: (frame.height - widget.frame.height) / 2))
-            x += widget.frame.width + 12
+            x += widget.frame.width + gap
         }
         view.cacheDisplay(in: frame, to: bitmap)
         return bitmap
@@ -271,6 +271,10 @@ func checkTemperatureLabels() throws {
     }
     _ = try snapshot("none", stack, rows)
     let plain = stack.frame.width
+    let otherRows = [Stack_t(key: "TW0P", value: "39°"), Stack_t(key: "TH0x", value: "38°")]
+    let unrelated = StackWidget(title: "Sensors", config: nil)
+    _ = try snapshot("unrelated", unrelated, otherRows)
+    let otherWidth = unrelated.frame.width
     for index in [1, 2] {
         button.selectItem(at: index)
         precondition(button.sendAction(button.action!, to: button.target))
@@ -282,15 +286,85 @@ func checkTemperatureLabels() throws {
         precondition(result == persisted)
         // Peak widths persist for the life of the widget. Exercise growth on the second instance.
         _ = try snapshot("three-digits", restored, [Stack_t(key: "Average CPU", value: "100°"), rows[1]])
-        precondition(restored.frame.width >= width)
+        let peak = restored.frame.width
+        precondition(peak > width)
         _ = try snapshot("after-peak", restored, rows)
-        precondition(restored.frame.width >= width)
-        _ = try snapshot("other", stack, [Stack_t(key: "TW0P", value: "39°"), Stack_t(key: "TH0x", value: "38°")])
-        precondition(stack.frame.width == plain)
+        precondition(restored.frame.width == peak)
+        _ = try snapshot("other", stack, otherRows)
+        precondition(stack.frame.width == otherWidth)
     }
     store.set(key: keys[3], value: 1)
     store.set(key: keys[4], value: 0)
     _ = try snapshot("reordered", stack, rows)
+}
+
+// Draw without AppKit's normal bounds clip. Any ink in the padding would
+// disappear at the edge of a real status item.
+func checkInkBounds(_ widget: WidgetWrapper) {
+    let padding = 3
+    let size = widget.bounds.size
+    let bitmap = bitmap2x(CGSize(width: size.width + 2 * CGFloat(padding), height: size.height + 2 * CGFloat(padding)))
+    NSGraphicsContext.saveGraphicsState()
+    defer { NSGraphicsContext.restoreGraphicsState() }
+    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+    let context = NSGraphicsContext.current!.cgContext
+    context.clear(CGRect(origin: .zero, size: bitmap.size))
+    context.translateBy(x: CGFloat(padding), y: CGFloat(padding))
+    widget.draw(widget.bounds)
+    let edge = 2 * padding
+    var hasInk = false
+    for y in 0..<bitmap.pixelsHigh {
+        for x in 0..<bitmap.pixelsWide where (bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0 {
+            guard x >= edge, x < bitmap.pixelsWide - edge, y >= edge, y < bitmap.pixelsHigh - edge else {
+                fail("\(widget.title) would clip at pixel (\(x), \(y))")
+            }
+            hasInk = true
+        }
+    }
+    precondition(hasInk)
+}
+
+func checkMenuSpacing() throws {
+    let store = Store.shared
+    let keys = ["RAM_pie_chart_label", "CPU_bar_chart_label", "Sensors_sensors_alignment",
+                "Sensors_sensors_monospacedFont", TemperatureLabels.preference,
+                "stack_Average CPU_index", "stack_Average GPU_index"]
+    defer { keys.forEach { store.remove($0) } }
+    for key in [keys[0], keys[1], keys[3]] { store.set(key: key, value: true) }
+    store.set(key: keys[2], value: "center")
+    store.set(key: keys[4], value: TemperatureLabels.short.rawValue)
+    store.set(key: keys[5], value: 0)
+    store.set(key: keys[6], value: 1)
+    let cpu = BarChart(title: "CPU", config: nil)
+    let ram = PieChart(title: "RAM", config: nil)
+    let temperatures = StackWidget(title: "Sensors", config: nil)
+    let network = SpeedWidget(title: "Network", config: nil)
+    let strip: [WidgetWrapper] = [ram, cpu, temperatures, network]
+    cpu.setValue([[ColorValue(0.09, color: MetricPalette.performance.additional as? NSColor)],
+                  [ColorValue(0.06, color: MetricPalette.superCore.additional as? NSColor)]])
+    ram.setValue([ColorValue(0.34, color: MetricPalette.appMemory.additional as? NSColor),
+                  ColorValue(0.1, color: MetricPalette.wired.additional as? NSColor),
+                  ColorValue(0.24, color: MetricPalette.compressed.additional as? NSColor)])
+    func readings(_ top: String, _ bottom: String) {
+        temperatures.setValues([Stack_t(key: "Average CPU", value: top), Stack_t(key: "Average GPU", value: bottom)])
+        flush()
+    }
+    network.setValue(input: 10_000, output: 7_000)
+    readings("54°", "53°")
+    _ = try capture("menu-spacing", items: strip, dark: true, gap: 16)
+    checkInkBounds(temperatures)
+    checkInkBounds(network)
+    let initial = strip.map { $0.frame.width }
+    _ = try capture("menu-reordered", items: [network, temperatures, ram, cpu], dark: false, gap: 16)
+    precondition(strip.map { $0.frame.width } == initial)
+    readings("100°", "89°")
+    _ = try capture("menu-wide", items: strip, dark: true, gap: 16)
+    checkInkBounds(temperatures)
+    let peak = strip.map { $0.frame.width }
+    readings("54°", "53°")
+    _ = try capture("menu-recovered", items: strip, dark: true, gap: 16)
+    checkInkBounds(temperatures)
+    precondition(peak[2] > initial[2] && strip.map { $0.frame.width } == peak)
 }
 
 checkFirstRunStyles()
@@ -314,6 +388,7 @@ let persisted = try capture("persisted", items: restored, dark: true)
 precondition(styled == persisted)
 try checkPalette()
 try checkTemperatureLabels()
+try checkMenuSpacing()
 Store.shared.set(key: "Network_speedUnit", value: SizeUnit.KB.key)
 update(restored, low: true)
 let long = try capture("long", items: restored, dark: true)
