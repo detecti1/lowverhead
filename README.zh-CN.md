@@ -7,13 +7,21 @@ Lowverhead 是一款轻量、开源的 macOS 菜单栏系统监控工具，也�
 [English](README.md) · [菜单栏与弹窗](docs/menubar/README.zh-CN.md) · [服务权限](CollectorHelper/README.md)
 
 <picture>
-  <source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/menubar/panels-narrow-dark.png">
   <source media="(max-width: 700px)" srcset="docs/menubar/panels-narrow-light.png">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/menubar/panels-dark.png">
-  <img alt="Lowverhead 菜单栏小组件及对应弹窗，依次显示内存压力、CPU 逐核使用率、CPU 和 GPU 均温、上传和下载速率" src="docs/menubar/panels-light.png">
+  <img alt="深浅色菜单栏与四个完整弹窗，浅色内存、深色 CPU、浅色传感器和深色网络" src="docs/menubar/panels-light.png">
 </picture>
 
-点击菜单栏小组件即可查看历史曲线和详细读数。上图用示例数据展示各弹窗的上半部。[查看四个完整弹窗](docs/menubar/README.zh-CN.md#完整弹窗)。
+<details>
+<summary>展开查看深浅配色互换后的四个弹窗</summary>
+
+<picture>
+  <source media="(max-width: 700px)" srcset="docs/menubar/panels-narrow-dark.png">
+  <img alt="深浅色菜单栏与四个完整弹窗，深色内存、浅色 CPU、深色传感器和浅色网络" src="docs/menubar/panels-dark.png">
+</picture>
+
+</details>
+
+点击菜单栏小组件即可查看历史曲线、进程排行和芯片温度分布。图中使用示例数据。[查看小组件配置](docs/menubar/README.zh-CN.md#如何设置)。
 
 我们独立维护 Lowverhead。感谢 Stats 原作者 Serhiy Mytrovtsiy 以及[上游贡献者和译者](docs/credits.md)。
 
