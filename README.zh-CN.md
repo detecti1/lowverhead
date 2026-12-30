@@ -71,10 +71,14 @@ Lowverhead 面向搭载 Apple Silicon 的 Mac。可在 [GitHub Releases](https:/
 
 删除应用前，请打开「设置 → 进程排行」，点击「卸载服务并退出」旁的「卸载」。本地构建和服务恢复步骤见[使用指南](docs/guide.zh-CN.md)。
 
-## 上游与许可
+## 致谢与许可
 
-当前基于 [Stats v3.1.6（15584a02）](https://github.com/exelban/stats/tree/15584a028df8278ac7941f8afa215fb946d40d9a)。使用 Lowverhead 时遇到问题，请在[本项目的问题列表](https://github.com/detecti1/lowverhead/issues)反馈。
+当前基于 [Stats v3.1.6（15584a02）](https://github.com/exelban/stats/tree/15584a028df8278ac7941f8afa215fb946d40d9a)。
 
 macOS 27 的功率通道映射改编自 [macmon](https://github.com/vladkens/macmon/tree/73d58f51f609cc7c4285440a76e931dfd20f3e11)，遵循其 [MIT 许可](Fork/Energy/macmon-LICENSE.txt)。
 
 本项目采用 [MIT 许可](LICENSE)。原作版权 © 2019 Serhiy Mytrovtsiy。
+
+---
+
+[问题反馈](https://github.com/detecti1/lowverhead/issues) · [贡献者](docs/credits.md) · [LINUX DO](https://linux.do)

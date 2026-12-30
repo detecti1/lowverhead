@@ -71,10 +71,14 @@ First launch requires administrator approval to install a [read-only system serv
 
 Before deleting the app, open **Settings → Process rankings** and click **Uninstall** beside **Remove service and quit**. For local builds and recovery, see the [Chinese guide](docs/guide.zh-CN.md).
 
-## Upstream and license
+## Credits and License
 
-The current upstream baseline is [Stats v3.1.6 at 15584a02](https://github.com/exelban/stats/tree/15584a028df8278ac7941f8afa215fb946d40d9a). Please report Lowverhead issues in [this repository](https://github.com/detecti1/lowverhead/issues).
+The current upstream baseline is [Stats v3.1.6 at 15584a02](https://github.com/exelban/stats/tree/15584a028df8278ac7941f8afa215fb946d40d9a).
 
 The macOS 27 power channel mapping is adapted from [macmon](https://github.com/vladkens/macmon/tree/73d58f51f609cc7c4285440a76e931dfd20f3e11) under its [MIT license](Fork/Energy/macmon-LICENSE.txt).
 
 Distributed under the [MIT License](LICENSE). Original copyright © 2019 Serhiy Mytrovtsiy.
+
+---
+
+[Issues](https://github.com/detecti1/lowverhead/issues) · [Contributors](docs/credits.md) · [LINUX DO](https://linux.do)
