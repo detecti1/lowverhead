@@ -31,7 +31,7 @@ Stats 3.1.5 keeps refreshing the menu bar when displays sleep. In an earlier tes
 
 Both displays stayed on for the comparison below. We simulated display sleep by triggering Lowverhead’s built-in pause in menu bar drawing. Data collection, history and alerts continued. Stats kept refreshing normally.
 
-**Stats 3.1.5 → Lowverhead 0.1.3 candidate (`cf6a3af5`)** · Median of three 180-second runs per scenario.
+**Stats 3.1.5 → Lowverhead 0.1.3** · Measured at `cf6a3af5`. Median of three 180-second runs per scenario.
 
 | Metric | Normal use | Simulated display sleep |
 | --- | ---: | ---: |

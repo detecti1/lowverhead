@@ -27,7 +27,7 @@ for target in targets.values():
         if target is app:
             settings.update(PRODUCT_NAME="Lowverhead", PRODUCT_MODULE_NAME="Stats",
                             INFOPLIST_KEY_CFBundleDisplayName="Lowverhead",
-                            MARKETING_VERSION="0.1.2", REGISTER_APP_GROUPS="NO")
+                            MARKETING_VERSION="0.1.3", REGISTER_APP_GROUPS="NO")
         if target is targets["Kit"]:
             # Kit also ships a second copy of the original remote installer.
             settings["EXCLUDED_SOURCE_FILE_NAMES"] = "*.sh *.py"
