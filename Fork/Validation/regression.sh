@@ -44,13 +44,6 @@ xctest_and_preview() {
   Fork/Validation/build.sh HEAD test
 }
 
-unsigned_build() {
-  Fork/Build/compile.sh "$out/unsigned"
-  local product="$out/unsigned/product"
-  lipo "$product/Lowverhead.app/Contents/MacOS/Lowverhead" -verify_arch arm64
-  lipo "$product/LowverheadCollector" -verify_arch arm64
-}
-
 failure=0
 step() {
   local name=$1 log="$out/$1.log" start=$SECONDS result
@@ -92,8 +85,8 @@ step menubar Fork/Validation/Menubar/run.sh "$out"/tmp/lowverhead-build.*
 step history Fork/Validation/History/run.sh "$out"/tmp/lowverhead-build.*
 step network Fork/Validation/Network/run.sh "$out"/tmp/lowverhead-build.*/DerivedData/Build/Products/Release
 step rankings Fork/Validation/Readers/run.sh "$out"/tmp/lowverhead-build.* rankings
-step unsigned_build unsigned_build
-step product python3 Fork/Validation/product.py "$out/unsigned/product"
+step unsigned_build Fork/Build/compile.sh "$out/unsigned"
+step product python3 -B Fork/Validation/product.py "$out/unsigned/product"
 
 echo "SKIP optional diagnostics (run separately in a clean checkout)"
 echo "  python3 Fork/Build/branding.py scan"

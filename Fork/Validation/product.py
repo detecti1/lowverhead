@@ -5,6 +5,8 @@ import plistlib
 import subprocess
 import sys
 
+from architectures import verify_arm64
+
 
 def require(condition, message):
     if not condition:
@@ -21,6 +23,7 @@ def check_info(path, **expected):
 root = Path(__file__).resolve().parents[2]
 product = Path(sys.argv[1])
 app = product / "Lowverhead.app/Contents"
+verify_arm64(app, product / "LowverheadCollector")
 resources = app / "Resources"
 identifier = "local.lowverhead.app"
 info = check_info(app / "Info.plist", CFBundleIdentifier=identifier, CFBundleDisplayName="Lowverhead",

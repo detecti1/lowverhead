@@ -6,6 +6,8 @@ import re
 import subprocess
 import sys
 
+from architectures import verify_arm64
+
 
 def verify(app, pin):
     if not re.fullmatch(r"[0-9a-f]{40}", pin):
@@ -19,8 +21,7 @@ def verify(app, pin):
         subprocess.run(["codesign", "--verify", "--deep", "--strict", "--all-architectures",
                         "-R=" + requirement, component], check=True)
 
-    for executable in (contents / "MacOS/Lowverhead", helper):
-        subprocess.run(["lipo", executable, "-verify_arch", "arm64"], check=True)
+    verify_arm64(contents, helper)
 
     info = plistlib.loads((contents / "Info.plist").read_bytes())
     if info.get("LowverheadSigningCertificate") != pin:

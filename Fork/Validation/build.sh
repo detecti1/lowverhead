@@ -20,10 +20,12 @@ if [[ ${2:-release} == test && -f Fork/Integration/ProcessRankings.swift && -f T
   echo "Excluding Tests/RAM.swift (legacy top parser) from the Lowverhead test build"
   : > Tests/RAM.swift
 fi
+# XCTest loads these frameworks into a host process, unlike the arm64 release.
+host_arch=$(uname -m)
 xcodebuild -project Stats.xcodeproj -scheme Stats -configuration Release \
-  -destination 'platform=macOS,arch=arm64' -derivedDataPath "$out/DerivedData" \
+  -destination "platform=macOS,arch=$host_arch" -derivedDataPath "$out/DerivedData" \
   CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= \
-  CODE_SIGN_ENTITLEMENTS= ONLY_ACTIVE_ARCH=YES "${args[@]}" > "$out/build.log" 2>&1 || {
+  CODE_SIGN_ENTITLEMENTS= ARCHS="$host_arch" ONLY_ACTIVE_ARCH=YES "${args[@]}" > "$out/build.log" 2>&1 || {
     grep -m 10 'error:' "$out/build.log" || tail -30 "$out/build.log"
     exit 1
 }
@@ -42,7 +44,8 @@ if [[ ${2:-release} == test ]]; then
   grep 'Executed ' "$out/xctest.log" | tail -1
   # Older upstream snapshots have no Lowverhead preview test.
   if [[ -f Fork/Validation/Sensors/Preview.swift ]]; then
-    xcrun swiftc -F "$products" -I "$products" -I Kit/lldb -I Modules/Sensors \
+    xcrun swiftc -target "$host_arch-apple-macosx$(sw_vers -productVersion)" \
+      -F "$products" -I "$products" -I Kit/lldb -I Modules/Sensors \
       -framework Kit -framework Sensors Fork/Validation/Sensors/Preview.swift -o "$out/preview"
     CFFIXED_USER_HOME="$out/home" DYLD_FRAMEWORK_PATH="$products" "$out/preview"
   fi

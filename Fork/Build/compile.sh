@@ -22,8 +22,8 @@ if [[ ! -f Fork/Build/prepare.py || ! -x CollectorHelper/embed.sh ]]; then
 fi
 python3 Fork/Build/prepare.py
 xcodebuild -project Stats.xcodeproj -scheme Stats -configuration Release \
-  -destination 'platform=macOS,arch=arm64' -derivedDataPath "$out/DerivedData" \
-  CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM= ARCHS=arm64 build > "$out/build.log" 2>&1 || {
+  -destination 'generic/platform=macOS' -derivedDataPath "$out/DerivedData" \
+  CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM= ARCHS=arm64 ONLY_ACTIVE_ARCH=NO build > "$out/build.log" 2>&1 || {
     grep -m 10 -E '(^|: )error:' "$out/build.log" || tail -30 "$out/build.log"
     exit 1
 }
